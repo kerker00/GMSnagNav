@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-02
+
+Align the titles of `OutlineLabel` rows with different symbols. No new public API is introduced.
+
 ### Fixed
 
 - `OutlineLabel` puts its icon in a column of fixed width that scales with Dynamic Type, so the
@@ -287,7 +291,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.5.1...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.5.2...HEAD
+[0.5.2]: https://github.com/kerker00/GMSnagNav/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/kerker00/GMSnagNav/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/kerker00/GMSnagNav/compare/0.4.1...0.5.0
 [0.4.1]: https://github.com/kerker00/GMSnagNav/compare/0.4.0...0.4.1

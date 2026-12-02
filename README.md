@@ -88,7 +88,7 @@ Add the package with Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.5.1")
+    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.5.2")
 ]
 ```
 
@@ -249,9 +249,10 @@ The host controls search filters and split-view visibility. See
 
 ## Roadmap
 
-The latest published release is [0.5.1](https://github.com/kerker00/GMSnagNav/releases/tag/0.5.1),
-a maintenance patch for the 0.5.0 features. It fixes all thirteen confirmed review findings
-without adding public API. See the [changelog](CHANGELOG.md#051---2026-11-04) for the full list.
+The latest published release is [0.5.2](https://github.com/kerker00/GMSnagNav/releases/tag/0.5.2),
+a patch that aligns the titles of `OutlineLabel` rows with different symbols in a fixed icon
+column, without adding public API. See the [changelog](CHANGELOG.md#052---2026-12-02). The
+previous patch, 0.5.1, fixed all thirteen confirmed review findings of 0.5.0.
 
 Upcoming milestones are proposed scope, not release dates or guarantees. Features may move
 between milestones as integration and measurements reveal needs.
@@ -260,6 +261,7 @@ between milestones as integration and measurements reveal needs.
 | --- | --- | --- |
 | **0.5.0** | Released | Pinned rows, shared hierarchical Move-to/Copy-to menus, and keyboard/VoiceOver hierarchy movement. |
 | **0.5.1** | Released | Reliability fixes for deep-tree updates, rename/reveal ownership, pinned actions, native row reuse, spring loading and iPad keyboard behavior. |
+| **0.5.2** | Released | `OutlineLabel` titles line up across symbols of different widths, in a fixed icon column that scales with Dynamic Type. |
 | **0.6.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
 | **0.7.0** | Planned | iOS editing mode: selection, deletion and reordering integrated with the host's `EditMode`, plus pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload. |
 | **0.8.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |

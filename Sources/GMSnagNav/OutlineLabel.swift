@@ -16,6 +16,10 @@ import SwiftUI
 ///
 /// While its row is being renamed — see `outlineRenaming(_:canRename:onRename:)` — the title
 /// turns into a text field.
+///
+/// The icon sits in a column of fixed width, as in native sidebars, so the titles of rows with
+/// different symbols start at the same position on each level. The column scales with Dynamic
+/// Type; a symbol wider than the column widens it.
 public struct OutlineLabel: View {
   private let title: String
   private let systemImage: String
@@ -27,6 +31,7 @@ public struct OutlineLabel: View {
   }
 
   @Environment(\.outlineRenameSession) private var renameSession
+  @ScaledMetric(relativeTo: .body) private var iconColumnWidth = Self.iconColumnWidth
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   /// The content of the label.
@@ -56,8 +61,7 @@ public struct OutlineLabel: View {
         fittingTitle
       }
     } icon: {
-      Image(systemName: systemImage)
-        .accessibilityHidden(true)
+      OutlineLabelIcon(systemImage: systemImage, width: iconColumnWidth)
     }
   }
 
@@ -84,5 +88,26 @@ public struct OutlineLabel: View {
         }
       }
     #endif
+  }
+}
+
+extension OutlineLabel {
+  /// The width of the icon column at the default text size, as in native sidebar rows.
+  #if os(macOS)
+    static let iconColumnWidth: CGFloat = 20
+  #else
+    static let iconColumnWidth: CGFloat = 28
+  #endif
+}
+
+/// The icon of an ``OutlineLabel``: the symbol centred in a column of at least `width`.
+struct OutlineLabelIcon: View {
+  let systemImage: String
+  let width: CGFloat
+
+  var body: some View {
+    Image(systemName: systemImage)
+      .frame(minWidth: width)
+      .accessibilityHidden(true)
   }
 }

@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `OutlineLabel` puts its icon in a column of fixed width that scales with Dynamic Type, so the
+  titles of rows with different symbols, such as `folder` and `doc.text`, start at the same
+  position on each level, as in native sidebars (#69).
+
 ## [0.5.1] - 2026-11-04
 
 Harden outline updates and interaction lifetimes after the 0.5.0 library review. Fixes include

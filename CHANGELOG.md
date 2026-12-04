@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-04
+
 Rows with details: a subtitle in `OutlineLabel`, content-sized row heights and accessories with
 controls of their own. Rows that use none of them keep their native height and behavior.
 
@@ -308,7 +310,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.5.2...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/kerker00/GMSnagNav/compare/0.5.2...0.6.0
 [0.5.2]: https://github.com/kerker00/GMSnagNav/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/kerker00/GMSnagNav/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/kerker00/GMSnagNav/compare/0.4.1...0.5.0

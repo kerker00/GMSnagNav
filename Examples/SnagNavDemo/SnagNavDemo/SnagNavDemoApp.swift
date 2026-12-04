@@ -37,6 +37,9 @@ struct SnagNavDemoApp: App {
     _library = State(initialValue: library)
     if isUITesting, let domain = Bundle.main.bundleIdentifier {
       UserDefaults.standard.removePersistentDomain(forName: domain)
+      if CommandLine.arguments.contains("-show-details") {
+        UserDefaults.standard.set(true, forKey: "showsDetails")
+      }
     }
     #if os(iOS)
       // An open context menu keeps animating, so UI tests that open one would wait a minute for

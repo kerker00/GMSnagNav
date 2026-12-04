@@ -18,6 +18,15 @@
     /// reach the menu for empty space around the outline.
     var rowsShowHostedMenus = false
 
+    /// Lets the controls of a row's accessory take their clicks, instead of the outline selecting,
+    /// opening or dragging the row.
+    override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?)
+      -> Bool
+    {
+      if (responder as? NSView)?.isInOutlineAccessory == true { return true }
+      return super.validateProposedFirstResponder(responder, for: event)
+    }
+
     override func rightMouseDown(with event: NSEvent) {
       if rowsShowHostedMenus, row(at: convert(event.locationInWindow, from: nil)) >= 0 { return }
       super.rightMouseDown(with: event)

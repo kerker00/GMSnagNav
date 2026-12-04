@@ -64,6 +64,7 @@ one SwiftUI API for arbitrarily deep trees with selection, expansion and real dr
 - Reusable host-validated Move-to/Copy-to destination menus, including outside the sidebar
 - Pinned rows that protect a fixed prefix at the root or inside containers
 - Row badges for counts, short text, status symbols, dots and progress
+- Row subtitles, content-sized row heights and trailing accessories such as an info button
 - VoiceOver support and right-to-left layouts on both platforms
 - Context menus, swipe actions, primary action (double-click / Return / tap) and non-selectable
   rows
@@ -88,7 +89,7 @@ Add the package with Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.5.2")
+    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.6.0")
 ]
 ```
 
@@ -184,6 +185,23 @@ SnagOutline(items, children: \.children, selection: $selection) { item in
 direction, support accessibility descriptions and update with observable host state. See
 [Badges and status](Sources/GMSnagNav/GMSnagNav.docc/BadgesAndStatus.md).
 
+## Row details and accessories
+
+Add a subtitle, give such rows the height they need and put controls next to them:
+
+```swift
+SnagOutline(files, children: \.children, selection: $selection) { file in
+  OutlineLabel(file.name, subtitle: file.folderName, systemImage: "doc")
+}
+.outlineRowSizing { file in file.folderName == nil ? .native : .content(minimumHeight: 44) }
+.outlineRowAccessory { file in
+  Button("Show Info", systemImage: "info.circle") { info = file.id }.labelStyle(.iconOnly)
+}
+```
+
+Native rows keep their height. A click or tap on an accessory runs only its own action. See
+[Row details and accessories](Sources/GMSnagNav/GMSnagNav.docc/RowDetails.md).
+
 ## Reordering without dragging
 
 Apply `.outlineReorderable()` alongside `.onOutlineDrop(validate:perform:)` to offer
@@ -249,10 +267,10 @@ The host controls search filters and split-view visibility. See
 
 ## Roadmap
 
-The latest published release is [0.5.2](https://github.com/kerker00/GMSnagNav/releases/tag/0.5.2),
-a patch that aligns the titles of `OutlineLabel` rows with different symbols in a fixed icon
-column, without adding public API. See the [changelog](CHANGELOG.md#052---2026-12-02). The
-previous patch, 0.5.1, fixed all thirteen confirmed review findings of 0.5.0.
+The latest published release is [0.6.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.6.0).
+It adds rows with details: a subtitle in `OutlineLabel`, content-sized row heights and row
+accessories with controls of their own. Rows that use none of them keep their native height and
+behavior. See the [changelog](CHANGELOG.md#060---2026-12-04).
 
 Upcoming milestones are proposed scope, not release dates or guarantees. Features may move
 between milestones as integration and measurements reveal needs.
@@ -262,14 +280,15 @@ between milestones as integration and measurements reveal needs.
 | **0.5.0** | Released | Pinned rows, shared hierarchical Move-to/Copy-to menus, and keyboard/VoiceOver hierarchy movement. |
 | **0.5.1** | Released | Reliability fixes for deep-tree updates, rename/reveal ownership, pinned actions, native row reuse, spring loading and iPad keyboard behavior. |
 | **0.5.2** | Released | `OutlineLabel` titles line up across symbols of different widths, in a fixed icon column that scales with Dynamic Type. |
-| **0.6.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
-| **0.7.0** | Planned | iOS editing mode: selection, deletion and reordering integrated with the host's `EditMode`, plus pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload. |
-| **0.8.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |
-| **0.9.x** | Planned | Large-tree benchmarks and measured optimizations, integration hardening, documentation and API review. Evaluate host-owned asynchronous loading after the benchmarks. |
+| **0.6.0** | Released | Rows with details: `OutlineLabel` subtitles, content-sized row heights, and row accessories whose controls act without selecting or dragging the row. |
+| **0.7.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
+| **0.8.0** | Planned | iOS editing mode: selection, deletion and reordering integrated with the host's `EditMode`, plus pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload. |
+| **0.9.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |
+| **0.10.x** | Planned | Large-tree benchmarks and measured optimizations, integration hardening, documentation and API review. Evaluate host-owned asynchronous loading after the benchmarks. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
 
 The [review register](Review.md) records the fixes shipped in 0.5.1 and the remaining
-architecture, accessibility and integration work for these milestones. Work on 0.6 starts
+architecture, accessibility and integration work for these milestones. Work on 0.7 starts
 with the drag-session lifecycle contract before exposing new preview or lifecycle hooks.
 
 Before 1.0, measure trees with 1,000, 10,000 and 50,000 elements, both mostly collapsed and

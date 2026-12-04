@@ -20,19 +20,38 @@ import SwiftUI
 /// The icon sits in a column of fixed width, as in native sidebars, so the titles of rows with
 /// different symbols start at the same position on each level. The column scales with Dynamic
 /// Type; a symbol wider than the column widens it.
+///
+/// An optional subtitle, such as a location, sits below the title in the same text column, in a
+/// smaller secondary style. Title and subtitle form one accessibility element; the subtitle is
+/// part of the label, not a row of its own. Rows with a subtitle are taller than native rows:
+/// give them room with ``SnagOutline/outlineRowSizing(_:)``.
 public struct OutlineLabel: View {
   private let title: String
+  private let subtitle: String?
   private let systemImage: String
+  private let allowsWrapping: Bool
 
-  /// Creates a label with a title and the name of an SF Symbol.
-  public init(_ title: String, systemImage: String) {
+  /// Creates a label with a title, an optional subtitle and the name of an SF Symbol.
+  ///
+  /// - Parameters:
+  ///   - title: The row's title.
+  ///   - subtitle: Secondary text below the title, or `nil` for a single-line label.
+  ///   - systemImage: The name of an SF Symbol.
+  ///   - allowsWrapping: Whether title and subtitle wrap onto further lines instead of ending in
+  ///     an ellipsis. Accessibility text sizes always wrap.
+  public init(
+    _ title: String, subtitle: String? = nil, systemImage: String, allowsWrapping: Bool = false
+  ) {
     self.title = title
+    self.subtitle = subtitle.flatMap { $0.isEmpty ? nil : $0 }
     self.systemImage = systemImage
+    self.allowsWrapping = allowsWrapping
   }
 
   @Environment(\.outlineRenameSession) private var renameSession
   @ScaledMetric(relativeTo: .body) private var iconColumnWidth = Self.iconColumnWidth
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.outlineRowTextSize) private var rowTextSize
 
   /// The content of the label.
   public var body: some View {
@@ -46,23 +65,61 @@ public struct OutlineLabel: View {
       } else {
         label
           .accessibilityElement(children: .ignore)
-          .accessibilityLabel(title)
+          .accessibilityLabel(accessibilityText)
           // Without a trait, the combined element has no role on macOS 27.
           .accessibilityAddTraits(.isStaticText)
       }
     #endif
   }
 
+  /// The title, followed by the subtitle when there is one.
+  var accessibilityText: String {
+    subtitle.map { "\(title), \($0)" } ?? title
+  }
+
+  private var wraps: Bool { allowsWrapping || dynamicTypeSize.isAccessibilitySize }
+
   private var label: some View {
     Label {
-      if renameSession != nil {
-        OutlineRenamableText(title)
+      if let subtitle {
+        VStack(alignment: .leading, spacing: Self.subtitleSpacing) {
+          titleText
+          subtitleText(subtitle)
+        }
       } else {
-        fittingTitle
+        titleText
       }
     } icon: {
       OutlineLabelIcon(systemImage: systemImage, width: iconColumnWidth)
     }
+  }
+
+  @ViewBuilder private var titleText: some View {
+    if renameSession != nil {
+      OutlineRenamableText(title)
+    } else if allowsWrapping {
+      Text(title)
+        .fixedSize(horizontal: false, vertical: true)
+    } else {
+      fittingTitle
+    }
+  }
+
+  private func subtitleText(_ subtitle: String) -> some View {
+    Text(subtitle)
+      #if os(macOS)
+        .font(rowTextSize.map { .system(size: max($0 - 2, 10)) } ?? .footnote)
+      #else
+        .font(.footnote)
+      #endif
+      .foregroundStyle(.secondary)
+      .lineLimit(wraps ? nil : 1)
+      .truncationMode(.tail)
+      .fixedSize(horizontal: false, vertical: true)
+      #if os(macOS)
+        // Like the title: a tooltip with the whole text while it is cut short.
+        .modifier(OptionalHelp(text: wraps ? nil : subtitle))
+      #endif
   }
 
   @ViewBuilder private var fittingTitle: some View {
@@ -98,6 +155,9 @@ extension OutlineLabel {
   #else
     static let iconColumnWidth: CGFloat = 28
   #endif
+
+  /// The space between title and subtitle.
+  static let subtitleSpacing: CGFloat = 2
 }
 
 /// The icon of an ``OutlineLabel``: the symbol centred in a column of at least `width`.
@@ -111,3 +171,14 @@ struct OutlineLabelIcon: View {
       .accessibilityHidden(true)
   }
 }
+
+#if os(macOS)
+  /// A tooltip only when there is a text for it.
+  struct OptionalHelp: ViewModifier {
+    let text: String?
+
+    func body(content: Content) -> some View {
+      if let text { content.help(text) } else { content }
+    }
+  }
+#endif

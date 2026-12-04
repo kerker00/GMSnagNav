@@ -135,6 +135,7 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
   public var body: some View {
     let tree = OutlineTree(data, children: children)
     let behavior = behavior.resolvingBadges(in: tree).resolvingPinnedRows(in: tree)
+      .resolvingRowSizingAndAccessories(in: tree)
       .observingHierarchy(in: tree)
     #if os(macOS)
       AppKitOutlineRenderer(
@@ -253,6 +254,9 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var renaming: OutlineRenameHandler<Element>?
   var revealsSelection = true
   var navigation: OutlineNavigationHandler<Element.ID>?
+  var rowSizing: ((Element) -> OutlineRowSizing)?
+  /// The accessory of an element's row; `nil` for rows without one.
+  var rowAccessory: ((Element) -> AnyView?)?
 
   func canSelect(_ element: Element) -> Bool {
     isSelectable?(element) ?? true

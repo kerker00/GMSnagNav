@@ -58,6 +58,11 @@
       nil
     }
 
+    /// Called after layout with the width left for the content when it changed; content-sized
+    /// rows are measured again for it.
+    var onContentWidthChange: ((CGFloat) -> Void)?
+    private var reportedContentWidth: CGFloat?
+
     override func layout() {
       var inset = trailingInset
       if reservesShowHideButton, let row = superview {
@@ -68,6 +73,17 @@
       }
       if trailingConstraint.constant != -inset { trailingConstraint.constant = -inset }
       super.layout()
+      let width = max(0, bounds.width - inset)
+      if let onContentWidthChange, width > 0, width != reportedContentWidth {
+        reportedContentWidth = width
+        onContentWidthChange(width)
+      }
+    }
+
+    /// Forgets the reported width, so a reused cell reports its width for its new element.
+    func resetContentWidth() {
+      reportedContentWidth = nil
+      onContentWidthChange = nil
     }
 
     override var backgroundStyle: NSView.BackgroundStyle {
@@ -83,14 +99,7 @@
     }
 
     /// The point size of native text in rows of the current size, or `nil` for custom sizes.
-    var fontSize: CGFloat? {
-      switch rowSizeStyle {
-      case .small: 11
-      case .medium: 13
-      case .large: 15
-      default: nil
-      }
-    }
+    var fontSize: CGFloat? { Self.fontSize(for: rowSizeStyle) }
 
     /// Preserves state for the same element and resets it when AppKit reuses the cell.
     func show(_ content: AnyView, for id: AnyHashable) {
@@ -100,12 +109,26 @@
 
     private func render() {
       hostingView.rootView = AnyView(
-        content
-          .font(fontSize.map { .system(size: $0) })
-          .environment(\.outlineRowTextSize, fontSize)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-          .environment(
-            \.backgroundProminence, backgroundStyle == .emphasized ? .increased : .standard))
+        Self.decorated(content, fontSize: fontSize, emphasized: backgroundStyle == .emphasized))
+    }
+
+    /// The content as the cell shows it: in the row size's font and selection prominence.
+    static func decorated(_ content: AnyView, fontSize: CGFloat?, emphasized: Bool) -> some View {
+      content
+        .font(fontSize.map { .system(size: $0) })
+        .environment(\.outlineRowTextSize, fontSize)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .environment(\.backgroundProminence, emphasized ? .increased : .standard)
+    }
+
+    /// The point size of native text in rows of a size style, or `nil` for custom sizes.
+    static func fontSize(for style: NSTableView.RowSizeStyle) -> CGFloat? {
+      switch style {
+      case .small: 11
+      case .medium: 13
+      case .large: 15
+      default: nil
+      }
     }
   }
 

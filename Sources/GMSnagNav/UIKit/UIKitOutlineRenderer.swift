@@ -371,6 +371,14 @@
         childCount: children.count)
       let sectionTitle = renderer.behavior.sectionTitle(of: id, in: tree)
       let badge = renderer.behavior.badge?(element)
+      let accessory = renderer.behavior.rowAccessory?(element) ?? nil
+      // The minimum covers the whole row: the cell's vertical margins are part of it.
+      let minimumContentHeight: CGFloat =
+        if case .content(let minimum) = renderer.behavior.sizing(of: element) {
+          max(0, minimum - 2 * Self.rowVerticalMargin)
+        } else {
+          Self.rowMinimumContentHeight
+        }
       // The row draws its own leading chevron and indentation: UIKit places its outline
       // disclosure on the trailing edge of sidebar lists and does not indent hosted content.
       let canDrag = rowsDragThemselves && renderer.behavior.isDraggable(element)
@@ -390,7 +398,9 @@
       cell.contentConfiguration = UIHostingConfiguration {
         let content = OutlineRowView(
           row: row, indentation: renderer.appearance.indentation, isExpanded: row.isExpanded,
-          sectionTitle: sectionTitle, badge: badge, togglesOnTap: togglesOnTap,
+          sectionTitle: sectionTitle, badge: badge,
+          accessory: sectionTitle == nil ? accessory : nil,
+          togglesOnTap: togglesOnTap,
           toggle: { [weak self] in self?.toggle(id) },
           content: renderer.rowContent(element)
         )
@@ -412,7 +422,7 @@
             self?.takeFocusBack()
           }
         )
-        .frame(minHeight: Self.rowMinimumContentHeight)
+        .frame(minHeight: minimumContentHeight)
         .modifier(RowMenu(menu: menu.map { menu in { menu(menuIDs) } }))
         .modifier(RowDrag(begin: canDrag ? { [weak self] in self?.beginDrag(from: id) } : nil))
         .background {

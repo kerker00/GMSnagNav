@@ -194,6 +194,7 @@
       applyStructure(from: oldTree, to: outlineView, reloading: reindented)
       boxes = boxes.filter { tree.contains($0.key) }
       refreshVisibleRows()
+      remeasureContentRows()
       restartPendingRename()
       applyExpansion(renderer.expansion)
       synchronizeSpringLoading()
@@ -356,6 +357,11 @@
     /// Shows an element's content in a cell, laid out for the outline's style.
     private func configure(_ cell: HostingCellView, for id: ID, content: AnyView) {
       cell.show(content, for: id)
+      cell.resetContentWidth()
+      if contentMinimumHeight(of: id) != nil {
+        cell.onContentWidthChange = { [weak self] width in self?.contentWidthChanged(width, of: id)
+        }
+      }
       cell.setAccessibilityCustomActions(reorderingActions(for: id))
       let isSourceList = outlineView?.style == .sourceList
       // Plain rows reach the edge of the outline; keep accessories off it.
@@ -367,8 +373,9 @@
     /// The host's row content for an element, with the context menu attached.
     private func rowContent(for id: ID) -> AnyView? {
       guard let renderer, let element = tree.element(id) else { return nil }
+      let sectionTitle = renderer.behavior.sectionTitle(of: id, in: tree)
       let content =
-        if let title = renderer.behavior.sectionTitle(of: id, in: tree) {
+        if let title = sectionTitle {
           AnyView(OutlineSectionHeader(title: title))
         } else {
           AnyView(renderer.rowContent(element))
@@ -376,7 +383,10 @@
       let session = renderer.behavior.renameSession(for: id, in: tree) { [weak self] in
         self?.takeFocusBack()
       }
-      let badged = OutlineBadgedContent(badge: renderer.behavior.badge?(element)) { content }
+      let badged = OutlineRowChrome(
+        badge: renderer.behavior.badge?(element),
+        accessory: sectionTitle == nil ? renderer.behavior.rowAccessory?(element) ?? nil : nil
+      ) { content }
       let row = AnyView(
         badged.environment(\.outlineRenameSession, session).environment(\.locale, locale))
       // Menu items show in the outline's native menu instead; see `applyContextMenu(to:)`.
@@ -774,6 +784,108 @@
       else { return nil }
       if case .none = renderer.selection { return nil }
       return text(element)
+    }
+
+    // MARK: Row heights
+
+    /// The measured heights of content-sized rows, with the width they were measured for.
+    private var contentHeights:
+      [ID: (width: CGFloat, style: NSTableView.RowSizeStyle, height: CGFloat)] = [:]
+    /// The width each content-sized row's cell reported last.
+    private var contentWidths: [ID: CGFloat] = [:]
+    /// Measures row content off screen.
+    private lazy var sizingHost = NSHostingView(rootView: AnyView(EmptyView()))
+
+    func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+      guard let id = id(of: item), let minimum = contentMinimumHeight(of: id) else {
+        return outlineView.rowHeight
+      }
+      return contentHeight(of: id, minimum: minimum, in: outlineView)
+    }
+
+    /// The minimum height of a content-sized row, or `nil` for native rows.
+    private func contentMinimumHeight(of id: ID) -> CGFloat? {
+      guard let renderer, let element = tree.element(id),
+        case .content(let minimum) = renderer.behavior.sizing(of: element)
+      else { return nil }
+      return minimum
+    }
+
+    /// The row height for content-sized rows: the content measured for the width its cell has, and
+    /// at least the minimum for the whole row including the spacing between rows.
+    private func contentHeight(of id: ID, minimum: CGFloat, in outlineView: NSOutlineView)
+      -> CGFloat
+    {
+      let width = contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView)
+      let style = outlineView.effectiveRowSizeStyle
+      let measured: CGFloat
+      if let cached = contentHeights[id], cached.width == width, cached.style == style {
+        measured = cached.height
+      } else {
+        measured = measure(id, width: width, style: style)
+        contentHeights[id] = (width, style, measured)
+      }
+      return max(minimum - outlineView.intercellSpacing.height, measured, 1)
+    }
+
+    /// The width of a row's content before its cell has been laid out.
+    private func estimatedContentWidth(of id: ID, in outlineView: NSOutlineView) -> CGFloat {
+      let level = CGFloat(tree.ancestors(of: id).count)
+      let width = outlineView.tableColumns.first?.width ?? outlineView.bounds.width
+      return max(40, width - (level + 1) * outlineView.indentationPerLevel - 8)
+    }
+
+    private func measure(_ id: ID, width: CGFloat, style: NSTableView.RowSizeStyle) -> CGFloat {
+      guard let content = rowContent(for: id) else { return 0 }
+      sizingHost.rootView = AnyView(
+        HostingCellView.decorated(
+          AnyView(content.id(id)), fontSize: HostingCellView.fontSize(for: style), emphasized: false
+        )
+        .frame(width: width)
+        .fixedSize(horizontal: false, vertical: true))
+      return sizingHost.fittingSize.height.rounded(.up)
+    }
+
+    /// A cell reported its width; its row is measured again when the width changed.
+    private func contentWidthChanged(_ width: CGFloat, of id: ID) {
+      guard contentWidths[id] != width else { return }
+      contentWidths[id] = width
+      noteHeightChange(of: [id])
+    }
+
+    /// Measures the loaded content-sized rows again after an update, whose content may have
+    /// changed, and lets AppKit lay out the ones whose height differs.
+    private func remeasureContentRows() {
+      contentHeights = contentHeights.filter { tree.contains($0.key) }
+      contentWidths = contentWidths.filter { tree.contains($0.key) }
+      guard let outlineView, renderer?.behavior.rowSizing != nil else { return }
+      var changed: [ID] = []
+      for row in 0..<outlineView.numberOfRows {
+        guard let id = id(of: outlineView.item(atRow: row)),
+          let minimum = contentMinimumHeight(of: id)
+        else {
+          continue
+        }
+        let before = contentHeights[id]?.height
+        contentHeights[id] = nil
+        _ = contentHeight(of: id, minimum: minimum, in: outlineView)
+        if contentHeights[id]?.height != before { changed.append(id) }
+      }
+      noteHeightChange(of: changed)
+    }
+
+    private func noteHeightChange(of ids: [ID]) {
+      guard let outlineView, !ids.isEmpty else { return }
+      var rows = IndexSet()
+      for id in ids {
+        let row = outlineView.row(forItem: box(for: id))
+        if row >= 0 { rows.insert(row) }
+      }
+      guard !rows.isEmpty else { return }
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0
+        outlineView.noteHeightOfRows(withIndexesChanged: rows)
+      }
     }
 
     func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {

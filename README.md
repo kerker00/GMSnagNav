@@ -64,6 +64,7 @@ one SwiftUI API for arbitrarily deep trees with selection, expansion and real dr
 - Reusable host-validated Move-to/Copy-to destination menus, including outside the sidebar
 - Pinned rows that protect a fixed prefix at the root or inside containers
 - Row badges for counts, short text, status symbols, dots and progress
+- Row subtitles, content-sized row heights and trailing accessories such as an info button
 - VoiceOver support and right-to-left layouts on both platforms
 - Context menus, swipe actions, primary action (double-click / Return / tap) and non-selectable
   rows
@@ -183,6 +184,23 @@ SnagOutline(items, children: \.children, selection: $selection) { item in
 `OutlineBadge` also supports short text, status symbols, dots and progress. Values follow layout
 direction, support accessibility descriptions and update with observable host state. See
 [Badges and status](Sources/GMSnagNav/GMSnagNav.docc/BadgesAndStatus.md).
+
+## Row details and accessories
+
+Add a subtitle, give such rows the height they need and put controls next to them:
+
+```swift
+SnagOutline(files, children: \.children, selection: $selection) { file in
+  OutlineLabel(file.name, subtitle: file.folderName, systemImage: "doc")
+}
+.outlineRowSizing { file in file.folderName == nil ? .native : .content(minimumHeight: 44) }
+.outlineRowAccessory { file in
+  Button("Show Info", systemImage: "info.circle") { info = file.id }.labelStyle(.iconOnly)
+}
+```
+
+Native rows keep their height. A click or tap on an accessory runs only its own action. See
+[Row details and accessories](Sources/GMSnagNav/GMSnagNav.docc/RowDetails.md).
 
 ## Reordering without dragging
 

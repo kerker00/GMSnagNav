@@ -85,6 +85,43 @@ final class SidebarUITests: XCTestCase {
     assertDetailLocation("Work › Weekly Report")
   }
 
+  // MARK: Row accessories
+
+  /// "Show Details": a row's info button shows its information without selecting or opening the
+  /// row, and rows with a subtitle grow to fit it.
+  func testRowAccessoryActsWithoutSelectingTheRow() throws {
+    app.terminate()
+    app.launchArguments.append("-show-details")
+    app.launch()
+    #if os(iOS)
+      let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+    #else
+      let isPhone = false
+    #endif
+    if !isPhone {
+      select("Inbox")
+      assertDetailLocation("Inbox")
+    }
+    let info = app.descendants(matching: .any).matching(identifier: "sidebar-info-Weekly Report")
+      .firstMatch
+    XCTAssertTrue(info.waitForExistence(timeout: 5), "No info button for Weekly Report")
+    #if os(macOS)
+      info.click()
+    #else
+      info.tap()
+    #endif
+    XCTAssertTrue(
+      app.staticTexts["Work › Weekly Report"].waitForExistence(timeout: 5),
+      "The info button showed no information")
+    app.buttons["OK"].firstMatch.tap()
+    if isPhone {
+      // The split view stays on the sidebar: the row was not opened.
+      XCTAssertTrue(row("Weekly Report").waitForExistence(timeout: 5))
+    } else {
+      assertDetailLocation("Inbox")
+    }
+  }
+
   // MARK: Keyboard and accessibility
 
   func testShowInSidebarClearsSearchAndRevealsTheSelectedNestedDocument() throws {

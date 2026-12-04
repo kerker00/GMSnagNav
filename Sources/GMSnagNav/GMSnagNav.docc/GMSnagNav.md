@@ -63,6 +63,13 @@ rows to their new place.
 - ``SnagOutline/outlineBadge(_:)``
 - <doc:BadgesAndStatus>
 
+### Row details and accessories
+
+- ``OutlineRowSizing``
+- ``SnagOutline/outlineRowSizing(_:)``
+- ``SnagOutline/outlineRowAccessory(_:)``
+- <doc:RowDetails>
+
 ### Context menus
 
 - <doc:DestinationMenus>

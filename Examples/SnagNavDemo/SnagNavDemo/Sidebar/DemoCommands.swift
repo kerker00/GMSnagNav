@@ -24,6 +24,7 @@ struct DemoCommands: Commands {
   @AppStorage("outlineStyle") private var style = DemoOutlineStyle.automatic
   @AppStorage("indentationStep") private var indentationStep = IndentationStep.regular
   @AppStorage("showsBadges") private var showsBadges = true
+  @AppStorage("showsDetails") private var showsDetails = false
   @AppStorage("largeRows") private var largeRows = false
 
   var body: some Commands {
@@ -55,6 +56,7 @@ struct DemoCommands: Commands {
       Divider()
       Toggle("Folders Are Selectable", isOn: $foldersSelectable)
       Toggle("Show Badges", isOn: $showsBadges)
+      Toggle("Show Details", isOn: $showsDetails)
       Toggle("Pin Leading Rows", isOn: actions?.pinsLeadingRows ?? .constant(false))
         .disabled(actions == nil)
       Picker("Outline Style", selection: $style) {

@@ -37,11 +37,22 @@ struct SidebarView: View {
   @AppStorage("outlineStyle") private var style = DemoOutlineStyle.automatic
   @AppStorage("indentationStep") private var indentationStep = IndentationStep.regular
   @AppStorage("showsBadges") private var showsBadges = true
+  @AppStorage("showsDetails") private var showsDetails = false
   @AppStorage("largeRows") private var largeRows = false
+  /// The item whose information the row's info button shows.
+  @State private var infoItem: LibraryItem.ID?
 
   var body: some View {
     outline
       .modifier(DemoLayoutDirection())
+      .alert(
+        "Info", isPresented: Binding(get: { infoItem != nil }, set: { if !$0 { infoItem = nil } }),
+        presenting: infoItem
+      ) { _ in
+        Button("OK", role: .cancel) {}
+      } message: { id in
+        Text(library.path(to: id).joined(separator: " › "))
+      }
       .searchable(text: $searchText, placement: .sidebar, prompt: "Search")
       .onChange(of: searchText) {
         // Open every folder on the way to a match; the user may still close them.
@@ -141,6 +152,7 @@ struct SidebarView: View {
     Divider()
     Toggle("Folders Are Selectable", isOn: $foldersSelectable)
     Toggle("Show Badges", isOn: $showsBadges)
+    Toggle("Show Details", isOn: $showsDetails)
     Toggle("Pin Leading Rows", isOn: $library.pinsLeadingRows)
     Divider()
     Picker("Style", selection: $style) {
@@ -233,6 +245,19 @@ struct SidebarView: View {
     return result
   }
 
+  /// The folders a document is in, with "Show Details"; `nil` for other rows.
+  private func subtitle(for item: LibraryItem) -> String? {
+    guard showsDetails, item.kind == .document else { return nil }
+    let folders = library.path(to: item.id).dropLast()
+    return folders.isEmpty ? "Library" : folders.joined(separator: " › ")
+  }
+
+  #if os(macOS)
+    private static let detailRowHeight: CGFloat = 44
+  #else
+    private static let detailRowHeight: CGFloat = 56
+  #endif
+
   private var outline: some View {
     let matches = isSearching ? matchingIDs : nil
     let outline = SnagOutline(
@@ -242,11 +267,25 @@ struct SidebarView: View {
       expansion: isSearching ? $searchExpansion : $expansion
     ) { item in
       OutlineLabel(
-        item.name, systemImage: library.isPinned(item.id) ? "pin.fill" : item.systemImage
+        item.name, subtitle: subtitle(for: item),
+        systemImage: library.isPinned(item.id) ? "pin.fill" : item.systemImage
       )
       .accessibilityIdentifier("sidebar-row-\(item.name)")
     }
     .outlineBadge { showsBadges ? badge(for: $0, matches: matches) : nil }
+    // "Show Details": documents show their folder below the name and an info button, in rows
+    // as tall as their content.
+    .outlineRowSizing { item in
+      subtitle(for: item) == nil ? .native : .content(minimumHeight: Self.detailRowHeight)
+    }
+    .outlineRowAccessory { item in
+      if showsDetails, item.kind == .document {
+        Button("Show Info for \(item.name)", systemImage: "info.circle") { infoItem = item.id }
+          .labelStyle(.iconOnly)
+          .buttonStyle(.borderless)
+          .accessibilityIdentifier("sidebar-info-\(item.name)")
+      }
+    }
     .outlineNavigation($pendingNavigation) { _, result in
       if result == .elementNotFound {
         onError(LibraryNavigationError.itemNotFound)

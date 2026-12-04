@@ -12,6 +12,11 @@ final class SidebarUITests: XCTestCase {
     continueAfterFailure = false
     app = XCUIApplication()
     app.launchArguments = ["-ui-testing"]
+    launch()
+  }
+
+  /// Launches the app and, on macOS, makes sure it shows a window.
+  private func launch() {
     app.launch()
     #if os(macOS)
       // SwiftUI may relaunch without a window when the previous run closed it; open a new one.
@@ -92,7 +97,7 @@ final class SidebarUITests: XCTestCase {
   func testRowAccessoryActsWithoutSelectingTheRow() throws {
     app.terminate()
     app.launchArguments.append("-show-details")
-    app.launch()
+    launch()
     #if os(iOS)
       let isPhone = UIDevice.current.userInterfaceIdiom == .phone
     #else

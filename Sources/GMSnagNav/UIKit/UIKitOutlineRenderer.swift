@@ -22,6 +22,9 @@
     var level: OutlineLevelPresentation<ID>?
     /// Shared by the levels of one drill-down stack, so a drag can continue in a pushed level.
     var dragContext: OutlineDragContext<ID>?
+    /// The refresh action of the outline, for drill-down levels: SwiftUI does not pass it on to
+    /// the destinations of a navigation stack. A level's own `refreshable(action:)` wins.
+    var inheritedRefresh: RefreshAction?
     let rowContent: (Element) -> RowContent
 
     func makeCoordinator() -> UIKitOutlineCoordinator<Element, RowContent> {
@@ -38,6 +41,8 @@
       context.coordinator.update(
         with: self, layoutDirection: context.environment.layoutDirection,
         dynamicTypeSize: context.environment.dynamicTypeSize, locale: context.environment.locale)
+      context.coordinator.refresh.update(
+        refreshAction: context.environment.refresh ?? inheritedRefresh)
       return collectionView
     }
 
@@ -45,6 +50,9 @@
       context.coordinator.update(
         with: self, layoutDirection: context.environment.layoutDirection,
         dynamicTypeSize: context.environment.dynamicTypeSize, locale: context.environment.locale)
+      // `refreshable(action:)` of the host, or of a drill-down level.
+      context.coordinator.refresh.update(
+        refreshAction: context.environment.refresh ?? inheritedRefresh)
     }
 
     static func dismantleUIView(
@@ -67,6 +75,8 @@
     private var dataSource: UICollectionViewDiffableDataSource<Int, ID>?
     private var renderer: Renderer?
     private let renameOwnership = OutlineRenameOwnership<ID>()
+    /// Pull to refresh, driven by SwiftUI's refresh action.
+    let refresh = OutlineRefresh()
     private var tree = OutlineTree<Element>([], children: { _ in nil })
     private var appliedStyle: SnagOutlineStyle?
     private var appliedIsLevel = false
@@ -117,6 +127,7 @@
     /// Connects the coordinator to a collection view as its data source owner and delegate.
     func attach(to collectionView: UICollectionView) {
       self.collectionView = collectionView
+      refresh.attach(to: collectionView)
       collectionView.delegate = self
       collectionView.dragDelegate = self
       collectionView.dropDelegate = self
@@ -252,6 +263,7 @@
     func hierarchySettled() async { await hierarchyReveal.settled() }
 
     func detach() {
+      refresh.cancel()
       reveal.cancel()
       renameOwnership.invalidate()
       hierarchyReveal.cancel()

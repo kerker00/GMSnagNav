@@ -36,7 +36,8 @@ extension SnagOutline {
   /// In a regular size class, and on macOS, the outline shows the whole tree as before and
   /// ignores the path. Sections become rows of the root level, built by the row content like
   /// any other element. Badges, row accessories, context menus, swipe actions and renaming work
-  /// on every level.
+  /// on every level. A `refreshable(action:)` applied to the outline lets the user pull every
+  /// level down to refresh; one applied in `level` replaces it for that level.
   ///
   /// Apply this modifier directly to the `SnagOutline`, before any other view modifier.
   ///
@@ -114,6 +115,8 @@ struct OutlineLevelPresentation<ID: Hashable> {
     @State private var knownSelection: Set<ID>?
     /// The drag in progress, shared by all levels.
     @State private var dragContext = OutlineDragContext<ID>()
+    /// The host's `refreshable(action:)`, passed on to pushed levels explicitly.
+    @Environment(\.refresh) private var refresh
 
     var body: some View {
       let open = tree.validDrillDownPath(path.wrappedValue)
@@ -185,6 +188,7 @@ struct OutlineLevelPresentation<ID: Hashable> {
         springLoading: springLoading,
         level: presentation,
         dragContext: dragContext,
+        inheritedRefresh: refresh,
         rowContent: rowContent
       )
     }

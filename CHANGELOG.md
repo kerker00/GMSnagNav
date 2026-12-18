@@ -16,7 +16,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   indentation, and the path binding names the open containers. Selections and navigation
   requests open the levels above their element; dragging a row onto a container opens its level.
   In a regular width and on macOS the outline is unchanged.
+- Pull to refresh on iOS and iPadOS: apply SwiftUI's `refreshable(action:)` to the outline, as
+  to a `List`. A native refresh control spins until the action returns; pulls during a refresh
+  start nothing new, and removing the outline cancels the action's task. Drill-down levels offer
+  the outline's action, or their own. macOS ignores the action.
 - Demo app: folders open as levels of their own on iPhone, each with a + menu for new items.
+  Pulling the list down simulates a reload and shows its time below the outline.
 
 ## [0.6.0] - 2026-12-04
 

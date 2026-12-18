@@ -86,6 +86,19 @@ Each pushed level has its own navigation title and toolbar, which you add in the
 with ``OutlineLevel``. The path binding names the open containers and survives a change of size
 class, for example when an iPad app moves into Slide Over.
 
+### Pull to refresh
+
+Apply SwiftUI's `refreshable(action:)` to the outline, as to a `List`. On iOS and iPadOS, the
+user can then pull the list down to refresh it: a native refresh control spins until the action
+returns, and pulling again while it runs starts nothing new. Your action reloads the data; the
+outline shows the result through its bindings as usual, and keeps the selection and expansion of
+elements that remain. With ``SnagOutline/outlineDrillDown(path:level:)``, every level offers the
+outline's action; a `refreshable(action:)` in the `level` closure replaces it for that level.
+When the outline or a level is removed during a refresh, the task of the action is cancelled.
+
+macOS has no pull to refresh and ignores the action. Offer a menu command, for example View >
+Reload with Command-R, that runs the same reload.
+
 ### Swipe actions
 
 ``SnagOutline/outlineSwipeActions(edge:allowsFullSwipe:_:)`` shows actions when the user swipes a

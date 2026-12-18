@@ -92,7 +92,7 @@ Add the package with Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.7.0")
+    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.8.0")
 ]
 ```
 
@@ -202,7 +202,9 @@ SnagOutline(files, children: \.children, selection: $selection) { file in
 }
 ```
 
-Native rows keep their height. A click or tap on an accessory runs only its own action. See
+Native rows keep their height. A click or tap on an accessory runs only its own action. On
+macOS, `.outlineRowSizing(contentKey:_:)` names what a row's content depends on, so rows are
+measured again only when that changes. See
 [Row details and accessories](Sources/GMSnagNav/GMSnagNav.docc/RowDetails.md).
 
 ## iPhone navigation
@@ -289,11 +291,11 @@ The host controls search filters and split-view visibility. See
 
 ## Roadmap
 
-The latest published release is [0.7.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.7.0).
-It brings iPhone navigation: one level at a time in a compact width, like the Files app, pull to
-refresh through SwiftUI's `refreshable` action, and an editing mode for actions on several rows.
-Regular widths and macOS keep the full tree. See the
-[changelog](CHANGELOG.md#070---2026-12-18).
+The latest published release is [0.8.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.8.0).
+It adds content keys for row heights: on macOS, content-sized rows are measured again only when
+what their content depends on changes. The previous release, 0.7.0, brought iPhone navigation:
+one level at a time like the Files app, pull to refresh and an editing mode. See the
+[changelog](CHANGELOG.md#080---2026-12-18).
 
 Upcoming milestones are proposed scope, not release dates or guarantees. Features may move
 between milestones as integration and measurements reveal needs.
@@ -305,13 +307,14 @@ between milestones as integration and measurements reveal needs.
 | **0.5.2** | Released | `OutlineLabel` titles line up across symbols of different widths, in a fixed icon column that scales with Dynamic Type. |
 | **0.6.0** | Released | Rows with details: `OutlineLabel` subtitles, content-sized row heights, and row accessories whose controls act without selecting or dragging the row. |
 | **0.7.0** | Released | iPhone navigation: one level at a time in a compact width, like the Files app, with a title and toolbar per level; an iOS editing mode that picks several rows for host actions such as Delete and Move, driven by the host's editing state; pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload; and dragging rows into deeper levels. |
-| **0.8.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
-| **0.9.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |
-| **0.10.x** | Planned | Large-tree benchmarks and measured optimizations, integration hardening, documentation and API review. Evaluate host-owned asynchronous loading after the benchmarks. |
+| **0.8.0** | Released | Content keys for row heights: on macOS, content-sized rows are measured again only when what their content depends on changes, instead of on every update of the surrounding view. |
+| **0.9.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
+| **0.10.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |
+| **0.11.x** | Planned | Large-tree benchmarks and measured optimizations, integration hardening, documentation and API review. Evaluate host-owned asynchronous loading after the benchmarks. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
 
 The [review register](Review.md) records the fixes shipped in 0.5.1 and the remaining
-architecture, accessibility and integration work for these milestones. Work on 0.8 starts
+architecture, accessibility and integration work for these milestones. Work on 0.9 starts
 with the drag-session lifecycle contract before exposing new preview or lifecycle hooks.
 
 Before 1.0, measure trees with 1,000, 10,000 and 50,000 elements, both mostly collapsed and

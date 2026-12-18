@@ -290,6 +290,9 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var revealsSelection = true
   var navigation: OutlineNavigationHandler<Element.ID>?
   var rowSizing: ((Element) -> OutlineRowSizing)?
+  /// What the content of a content-sized row depends on; `nil` when the host gives no key, so
+  /// rows are measured on every update. See `outlineRowSizing(contentKey:_:)`.
+  var rowContentKey: ((Element) -> AnyHashable?)?
   /// The accessory of an element's row; `nil` for rows without one.
   var rowAccessory: ((Element) -> AnyView?)?
   /// Levels in a compact width; see `outlineDrillDown(path:level:)`.

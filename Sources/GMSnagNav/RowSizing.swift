@@ -33,6 +33,44 @@ extension SnagOutline {
   public func outlineRowSizing(_ sizing: @escaping (Element) -> OutlineRowSizing) -> Self {
     var copy = self
     copy.behavior.rowSizing = sizing
+    copy.behavior.rowContentKey = nil
+    return copy
+  }
+
+  /// Chooses the height of each row, and names what the content of content-sized rows depends
+  /// on, so the outline measures a row again only when that changes.
+  ///
+  /// ```swift
+  /// .outlineRowSizing(contentKey: { file in [file.name, file.folderName] }) { file in
+  ///   file.folderName == nil ? .native : .content(minimumHeight: 44)
+  /// }
+  /// ```
+  ///
+  /// Measuring a row lays out its content off screen. Without a key, the outline cannot tell
+  /// whether the content changed and measures content-sized rows again on every update of the
+  /// view around it, which costs time on the main actor in large outlines. With a key, a row
+  /// is measured again only when its key, its width, the text size or the outline's own state
+  /// of the row, such as renaming, changes.
+  ///
+  /// Return everything the row's content, badge and accessory show that can change their
+  /// height: for example the title and subtitle, or the element itself when it is `Hashable`
+  /// and the row shows nothing else. A key that misses something makes the row keep an outdated
+  /// height until something else measures it again.
+  ///
+  /// On iOS and iPadOS, rows size themselves, and the key is not needed.
+  ///
+  /// Apply this modifier directly to the `SnagOutline`, before any other view modifier.
+  ///
+  /// - Parameters:
+  ///   - contentKey: Returns what the content of an element's row depends on.
+  ///   - sizing: Returns the sizing of an element's row. Rows are `.native` by default.
+  public func outlineRowSizing<Key: Hashable>(
+    contentKey: @escaping (Element) -> Key,
+    _ sizing: @escaping (Element) -> OutlineRowSizing
+  ) -> Self {
+    var copy = self
+    copy.behavior.rowSizing = sizing
+    copy.behavior.rowContentKey = { AnyHashable(contentKey($0)) }
     return copy
   }
 
@@ -102,12 +140,15 @@ extension OutlineBehavior {
   func resolvingRowSizingAndAccessories(in tree: OutlineTree<Element>) -> Self {
     guard rowSizing != nil || rowAccessory != nil else { return self }
     var sizes: [Element.ID: OutlineRowSizing] = [:]
+    var keys: [Element.ID: AnyHashable] = [:]
     var accessories: [Element.ID: AnyView] = [:]
     var pending = tree.roots
     while let id = pending.popLast() {
       if let element = tree.element(id) {
         if let rowSizing, case let value = rowSizing(element), value != .native {
           sizes[id] = value
+          // Only content-sized rows are measured.
+          if let rowContentKey { keys[id] = rowContentKey(element) }
         }
         if let rowAccessory { accessories[id] = rowAccessory(element) }
       }
@@ -115,6 +156,7 @@ extension OutlineBehavior {
     }
     var copy = self
     if rowSizing != nil { copy.rowSizing = { sizes[$0.id] ?? .native } }
+    if rowContentKey != nil { copy.rowContentKey = { keys[$0.id] } }
     if rowAccessory != nil { copy.rowAccessory = { accessories[$0.id] } }
     return copy
   }

@@ -118,7 +118,10 @@ A timeout is reported as a timeout, never as a measured time.
   `TEST_RUNNER_` prefix, for example `TEST_RUNNER_GMSNAGNAV_BENCHMARK=all`, and
   `-configuration Release` with `ENABLE_TESTABILITY=YES`.
 - **L3:** the demo gets a launch argument such as `-benchmark-library folders:10000` that
-  replaces the sample library with a generated one. It is not shown in the demo's menus.
+  replaces the sample library with a generated one, the same tree as in L1 and L2; append
+  `:expanded` to open every folder at launch, for scrolling. It is not shown in the demo's
+  menus. The demo's own model code is recursive, so the deep shape is recorded on the Mac
+  only.
   GMSnagNav marks its update steps with `os_signpost` intervals, which cost nothing while no
   one is recording. Runs are recorded with `xctrace` (Time Profiler, Hitches, Allocations).
 

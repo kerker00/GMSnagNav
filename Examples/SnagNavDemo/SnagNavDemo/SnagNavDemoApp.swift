@@ -28,6 +28,15 @@ struct SnagNavDemoApp: App {
     {
       roots.insert(.section("Favorites", [.document("Favorite Note")]), at: 0)
     }
+    if let benchmark = BenchmarkLibrary.requested {
+      // A generated library for Instruments recordings; see `BenchmarkLibrary`.
+      let generated = benchmark.make()
+      roots = generated.roots
+      let library = Library(roots: roots)
+      library.initialExpansion = generated.expansion
+      _library = State(initialValue: library)
+      return
+    }
     let library = Library(roots: roots)
     if CommandLine.arguments.contains("-ui-testing"),
       CommandLine.arguments.contains("-pin-leading-rows")

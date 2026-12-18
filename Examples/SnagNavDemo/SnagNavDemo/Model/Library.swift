@@ -29,6 +29,8 @@ final class Library {
 
   private(set) var roots: [LibraryItem]
   private(set) var pinnedIDs: Set<LibraryItem.ID> = []
+  /// The folders the sidebar opens with, such as every folder of a generated benchmark library.
+  var initialExpansion: Set<LibraryItem.ID> = []
 
   /// Demonstrates pinning at two levels without giving the package a second ordering model.
   var pinsLeadingRows: Bool {

@@ -37,6 +37,7 @@ struct ContentView: View {
     .onAppear {
       menuActive = true
       menuGeneration = UUID()
+      if expansion.isEmpty { expansion = library.initialExpansion }
     }
     .onDisappear { menuActive = false }
     .onChange(of: ObjectIdentifier(library)) { menuGeneration = UUID() }

@@ -66,6 +66,26 @@ On iPhone, a tap usually opens the detail of a collapsed `NavigationSplitView`. 
 ``SwiftUICore/View/outlineCompactNavigation(selection:column:)`` for that instead of a primary
 action.
 
+### One level at a time on iPhone
+
+By default, the outline shows the whole tree with disclosure triangles in every size class. With
+``SnagOutline/outlineDrillDown(path:level:)``, a compact width, such as on iPhone, shows one
+level at a time instead, like the Files app: the root elements form a plain list, a tap on a
+container pushes a level with its children, and the back button returns to the level above.
+Containers show a disclosure indicator instead of a triangle, and rows have no indentation.
+
+| | Regular width and macOS | Compact width with drill-down |
+|---|---|---|
+| Container | Expands and collapses in place | Opens as a level of its own |
+| Selection set by the app | Containers above it expand | Levels above it open |
+| Drop on a container | Spring-loading expands it | Spring-loading opens its level |
+| Sections | Headers | Rows of the root level |
+| Expansion binding | In use | Unchanged, and ignored |
+
+Each pushed level has its own navigation title and toolbar, which you add in the `level` closure
+with ``OutlineLevel``. The path binding names the open containers and survives a change of size
+class, for example when an iPad app moves into Slide Over.
+
 ### Swipe actions
 
 ``SnagOutline/outlineSwipeActions(edge:allowsFullSwipe:_:)`` shows actions when the user swipes a

@@ -281,14 +281,14 @@ between milestones as integration and measurements reveal needs.
 | **0.5.1** | Released | Reliability fixes for deep-tree updates, rename/reveal ownership, pinned actions, native row reuse, spring loading and iPad keyboard behavior. |
 | **0.5.2** | Released | `OutlineLabel` titles line up across symbols of different widths, in a fixed icon column that scales with Dynamic Type. |
 | **0.6.0** | Released | Rows with details: `OutlineLabel` subtitles, content-sized row heights, and row accessories whose controls act without selecting or dragging the row. |
-| **0.7.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
-| **0.8.0** | Planned | iOS editing mode: selection, deletion and reordering integrated with the host's `EditMode`, plus pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload. |
+| **0.7.0** | In progress | iPhone navigation: one level at a time in a compact width, like the Files app, with a title and toolbar per level; an iOS editing mode with multiple selection for host actions such as delete and move, integrated with the host's `EditMode`; pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload; and dragging rows across levels. |
+| **0.8.0** | Planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
 | **0.9.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |
 | **0.10.x** | Planned | Large-tree benchmarks and measured optimizations, integration hardening, documentation and API review. Evaluate host-owned asynchronous loading after the benchmarks. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
 
 The [review register](Review.md) records the fixes shipped in 0.5.1 and the remaining
-architecture, accessibility and integration work for these milestones. Work on 0.7 starts
+architecture, accessibility and integration work for these milestones. Work on 0.8 starts
 with the drag-session lifecycle contract before exposing new preview or lifecycle hooks.
 
 Before 1.0, measure trees with 1,000, 10,000 and 50,000 elements, both mostly collapsed and

@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `outlineDrillDown(path:level:)` with `OutlineLevel`: in a compact width, such as on iPhone, the
+  outline shows one level at a time, like the Files app. A tap on a container pushes a level
+  with its children onto a navigation stack of the outline's own; each level gets its title and
+  toolbar from the `level` closure. Containers show a disclosure indicator, rows have no
+  indentation, and the path binding names the open containers. Selections and navigation
+  requests open the levels above their element; dragging a row onto a container opens its level.
+  In a regular width and on macOS the outline is unchanged.
+- Demo app: folders open as levels of their own on iPhone, each with a + menu for new items.
+
 ## [0.6.0] - 2026-12-04
 
 Rows with details: a subtitle in `OutlineLabel`, content-sized row heights and accessories with

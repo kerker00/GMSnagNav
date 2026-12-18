@@ -108,6 +108,15 @@ A timeout is reported as a timeout, never as a measured time.
 
   Further variables: `GMSNAGNAV_BENCHMARK_SHAPES` (for example `folders,deep`),
   `GMSNAGNAV_BENCHMARK_OUTPUT` (a directory) and `GMSNAGNAV_BENCHMARK_LIMIT` (seconds).
+
+  L2 is `RendererBenchmarks`: the AppKit renderer on macOS, the UIKit renderer in the iOS
+  simulator. Every update goes through the same body pass as `SnagOutline.body`. Changes start
+  from the original model, restored untimed before each run. Drag hovers go through
+  `validateDrop` on AppKit and through `dropSessionDidUpdate` on UIKit, so the row positions
+  and drop feedback are included. Spring-loading is off, so hovering cannot change the
+  expansion. In the simulator, `xcodebuild test` passes the variables with the
+  `TEST_RUNNER_` prefix, for example `TEST_RUNNER_GMSNAGNAV_BENCHMARK=all`, and
+  `-configuration Release` with `ENABLE_TESTABILITY=YES`.
 - **L3:** the demo gets a launch argument such as `-benchmark-library folders:10000` that
   replaces the sample library with a generated one. It is not shown in the demo's menus.
   GMSnagNav marks its update steps with `os_signpost` intervals, which cost nothing while no

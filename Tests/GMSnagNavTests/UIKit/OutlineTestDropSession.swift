@@ -16,7 +16,10 @@
       super.init()
     }
 
-    func location(in view: UIView) -> CGPoint { .zero }
+    /// Where the drop session reports the finger, in every view.
+    var location = CGPoint.zero
+
+    func location(in view: UIView) -> CGPoint { location }
     func hasItemsConforming(toTypeIdentifiers typeIdentifiers: [String]) -> Bool { true }
     func canLoadObjects(ofClass aClass: any NSItemProviderReading.Type) -> Bool { false }
     func loadObjects(

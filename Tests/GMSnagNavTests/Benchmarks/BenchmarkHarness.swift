@@ -94,35 +94,40 @@ final class BenchmarkRun {
   /// Runs `operation` once to warm up and then ``runs`` times, and records the median and the
   /// slowest run.
   ///
-  /// If the warm-up takes longer than the configuration's limit, the operation is recorded as a
-  /// timeout and not repeated. Host calls are counted during the last run.
+  /// `prepare` runs before and `finish` after every run, both untimed, for example to restore
+  /// the state an update starts from. If the warm-up takes longer than the configuration's
+  /// limit, the operation is recorded as a timeout and not repeated. Host calls are counted
+  /// during the last run.
   func measure<Result>(
     _ operation: String, shape: BenchmarkShape, size: Int, expansion: String = "any",
-    calls: HostCalls, note: String? = nil, _ body: () -> Result
+    calls: HostCalls, note: String? = nil, prepare: () -> Void = {}, finish: () -> Void = {},
+    _ body: () -> Result
   ) {
     let clock = ContinuousClock()
-    calls.reset()
-    let warmUp = clock.measure { blackHole(body()) }
-    guard warmUp <= configuration.limit else {
+    var counts: [String: Int] = [:]
+    func timed() -> Duration {
+      prepare()
+      calls.reset()
+      let duration = clock.measure { blackHole(body()) }
+      counts = calls.counts
+      finish()
+      return duration
+    }
+    guard timed() <= configuration.limit else {
       append(
         BenchmarkRecord(
           shape: shape, size: size, expansion: expansion, operation: operation,
           medianMilliseconds: nil, slowestMilliseconds: nil, runs: 0, timedOut: true,
-          hostCalls: calls.counts, note: note))
+          hostCalls: counts, note: note))
       return
     }
-    var durations: [Duration] = []
-    for _ in 0..<Self.runs {
-      calls.reset()
-      durations.append(clock.measure { blackHole(body()) })
-    }
-    durations.sort()
+    let durations = (0..<Self.runs).map { _ in timed() }.sorted()
     append(
       BenchmarkRecord(
         shape: shape, size: size, expansion: expansion, operation: operation,
         medianMilliseconds: durations[durations.count / 2].milliseconds,
         slowestMilliseconds: durations[durations.count - 1].milliseconds, runs: durations.count,
-        timedOut: false, hostCalls: calls.counts, note: note))
+        timedOut: false, hostCalls: counts, note: note))
   }
 
   /// Records an operation that does not apply to a shape.

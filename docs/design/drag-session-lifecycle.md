@@ -147,6 +147,52 @@ generation and cancellation, on both platforms.
 part of the hover state. Confirmed and fixed on 2026-12-18, ahead of the hover-state model at
 the owner's request (see above).
 
+## Deferred effects today (ARCH-001 inventory, 2026-12-18)
+
+ARCH-001 asks every effect that runs later than the call that caused it for an owner, a
+generation or token, cancellation on detach, removed targets, policy changes and superseding
+intent, and a settlement hook so tests can wait for it deterministically. Effects found in
+`Sources`, by how far they meet that:
+
+**Owned drivers (meet it).** Each is a small `@MainActor` class with a task, a token or request
+identity, `cancel()` and `settled()`; `detach()` cancels them on both platforms.
+
+| Effect | Type | Platforms |
+| --- | --- | --- |
+| Automatic reveal of a host selection | `OutlineSelectionReveal` (`Reveal.swift`) | both |
+| Navigation requests | `OutlineNavigationDriver` (`Navigation.swift`) | both |
+| Reveal after keyboard hierarchy moves | `OutlineHierarchyReveal` (`HierarchyMovement.swift`) | both |
+| Pull to refresh | `OutlineRefresh` (generation counter) | iOS |
+
+**Owned by the coordinator, ad hoc (mostly meet it).**
+
+| Effect | Where | Gap |
+| --- | --- | --- |
+| Rename restart after Return | `renameRestartTask`, `pendingRenameRestart` token, `renameRestartSettled()`; `OutlineRenameOwnership` generation | AppKit only; works and is well tested, but lives as loose coordinator state rather than a driver like the others. |
+| Spring-loading timer | `springLoadTask`, candidate check, `springLoadingSettled()` | The same logic twice, in the AppKit and the UIKit coordinator. Belongs to the hover state of ARCH-002 (step 4). |
+
+**Bare tasks (do not meet it).** A `Task` or main-queue block without an owner object, settlement
+hook or cancellation on detach:
+
+| Effect | Where | Risk |
+| --- | --- | --- |
+| Toggle of an unselectable container after the double-click interval | AppKit `pendingToggle` | Cancelled by a double-click and on detach, but no settlement hook; tests must sleep. |
+| Taking the keyboard focus back after renaming | AppKit and UIKit `takeFocusBack()` | Not cancelled on detach; guards make a late run harmless, but untestable without waiting. |
+| Pruning the editing selection | UIKit `pruneEditingSelection()` | Not cancelled on detach; writes only if the selection is unchanged. |
+
+**Left to SwiftUI or harmless.** The rename field's `.task` that asks for focus again after
+100 ms is cancelled by SwiftUI when the field disappears. The iOS `selectAll()` main-queue
+block and `WindowSizeClassReader`'s main-queue report hold no state that can go stale. The
+drill-down stack's `.onChange` writes run synchronously. None needs a change.
+
+**Plan for step 3.** Do not rewrite the owned drivers. Bring the rest to the same standard:
+1. One shared spring-loading owner for both renderers, replacing the duplicated code; it becomes
+   the timer of the hover state in step 4.
+2. Rename restart moves into a driver type of its own, like navigation and hierarchy reveal.
+3. The bare tasks get an owner that cancels them on detach and offers `settled()`, so tests
+   wait for them instead of sleeping.
+4. Tests for each: detach, a superseding effect, a removed target, and settlement.
+
 ## Order
 
 1. Tests that pin today's behavior, including the suspected macOS hover gap (D7).

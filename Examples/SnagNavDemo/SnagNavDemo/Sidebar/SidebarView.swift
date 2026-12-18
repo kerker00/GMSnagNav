@@ -41,9 +41,19 @@ struct SidebarView: View {
   @AppStorage("largeRows") private var largeRows = false
   /// The item whose information the row's info button shows.
   @State private var infoItem: LibraryItem.ID?
+  /// When pull to refresh last finished, shown below the outline on iOS.
+  @State private var lastRefresh: Date?
+  /// iOS: whether the user is picking rows for Move and Delete, like Select in the Files app.
+  @State private var isEditing = false
+  /// The rows picked while editing.
+  @State private var picked: Set<LibraryItem.ID> = []
+  /// The folders open as levels of their own in a compact width, outermost first.
+  @State private var drillDownPath: [LibraryItem.ID] = []
 
   var body: some View {
     outline
+      // iOS: pulling the list down, on every level, runs this; the spinner shows until it ends.
+      .refreshable { await refresh() }
       .modifier(DemoLayoutDirection())
       .alert(
         "Info", isPresented: Binding(get: { infoItem != nil }, set: { if !$0 { infoItem = nil } }),
@@ -86,18 +96,22 @@ struct SidebarView: View {
       }
       #if os(iOS)
         .toolbar {
-          ToolbarItemGroup {
-            Menu {
-              optionsMenuContent
-            } label: {
-              Label("Outline", systemImage: "list.bullet.indent")
-            }
-            Menu {
-              addMenuContent
-            } label: {
-              Label("Add", systemImage: "plus")
+          ToolbarItem { selectButton }
+          if !isEditing {
+            ToolbarItemGroup {
+              Menu {
+                optionsMenuContent
+              } label: {
+                Label("Outline", systemImage: "list.bullet.indent")
+              }
+              Menu {
+                addMenuContent
+              } label: {
+                Label("Add", systemImage: "plus")
+              }
             }
           }
+          editingBar
         }
       #endif
       .alert(
@@ -116,7 +130,7 @@ struct SidebarView: View {
         .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar }
       #else
         .safeAreaInset(edge: .bottom) {
-          Text(versionText)
+          Text(footerText)
           .font(.footnote)
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity)
@@ -143,6 +157,48 @@ struct SidebarView: View {
   }
 
   private var versionText: String { "GMSnagNav \(GMSnagNav.version)" }
+
+  private var footerText: String {
+    guard let lastRefresh else { return versionText }
+    return "\(versionText) · Updated \(lastRefresh.formatted(date: .omitted, time: .shortened))"
+  }
+
+  #if os(iOS)
+    /// Starts and ends picking rows; each start begins with nothing picked.
+    private var selectButton: some View {
+      Button(isEditing ? "Done" : "Select") {
+        withAnimation { isEditing.toggle() }
+        picked = []
+      }
+      .accessibilityIdentifier("sidebar-select")
+    }
+
+    /// The actions for the picked rows, at the bottom like in the Files app.
+    @ToolbarContentBuilder private var editingBar: some ToolbarContent {
+      if isEditing {
+        ToolbarItemGroup(placement: .bottomBar) {
+          Menu {
+            OutlineMenuItems(transferMenus(for: picked))
+          } label: {
+            Label("Move", systemImage: "folder")
+          }
+          .disabled(picked.isEmpty)
+          Spacer()
+          Button("Delete", systemImage: "trash", role: .destructive) {
+            requestDelete(Array(picked))
+          }
+          .disabled(picked.isEmpty)
+        }
+      }
+    }
+  #endif
+
+  /// Stands in for loading the library again, such as from a server.
+  private func refresh() async {
+    // A cancelled refresh, such as of a level the user left, loads nothing.
+    guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+    lastRefresh = .now
+  }
 
   /// Expanding, collapsing and the settings the demo offers for the outline.
   @ViewBuilder private var optionsMenuContent: some View {
@@ -272,6 +328,44 @@ struct SidebarView: View {
       )
       .accessibilityIdentifier("sidebar-row-\(item.name)")
     }
+    // iPhone: one folder at a time, like the Files app; each folder gets its own title and +.
+    .outlineDrillDown(path: $drillDownPath) { level in
+      level
+        .navigationTitle(level.element.name)
+        .overlay {
+          if level.isEmpty {
+            ContentUnavailableView(
+              "Empty Folder", systemImage: "folder",
+              description: Text("Use + to add a folder or document."))
+          }
+        }
+        .toolbar {
+          #if os(iOS)
+            ToolbarItem { selectButton }
+          #endif
+          if !isEditing {
+            ToolbarItem {
+              Menu {
+                Button("New Folder", systemImage: "folder.badge.plus") {
+                  add(.folder("New Folder"), near: level.element.id)
+                }
+                Button("New Document", systemImage: "doc.badge.plus") {
+                  add(.document("New Document"), near: level.element.id)
+                }
+              } label: {
+                Label("Add", systemImage: "plus")
+              }
+            }
+          }
+        }
+        #if os(iOS)
+          .toolbar { editingBar }
+          // While picking rows, Done ends editing; the way back returns with it.
+          .navigationBarBackButtonHidden(isEditing)
+        #endif
+    }
+    // iOS: Select shows a circle in each row; tapping rows picks them for Move and Delete.
+    .outlineEditing(isEditing, selection: $picked)
     .outlineBadge { showsBadges ? badge(for: $0, matches: matches) : nil }
     // "Show Details": documents show their folder below the name and an info button, in rows
     // as tall as their content.

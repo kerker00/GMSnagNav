@@ -18,6 +18,13 @@
     var behavior: OutlineBehavior<Element>
     let appearance: OutlineAppearance
     var springLoading = SpringLoadingBehavior.automatic
+    /// The level this renderer shows in a drill-down stack; `nil` for the whole tree.
+    var level: OutlineLevelPresentation<ID>?
+    /// Shared by the levels of one drill-down stack, so a drag can continue in a pushed level.
+    var dragContext: OutlineDragContext<ID>?
+    /// The refresh action of the outline, for drill-down levels: SwiftUI does not pass it on to
+    /// the destinations of a navigation stack. A level's own `refreshable(action:)` wins.
+    var inheritedRefresh: RefreshAction?
     let rowContent: (Element) -> RowContent
 
     func makeCoordinator() -> UIKitOutlineCoordinator<Element, RowContent> {
@@ -28,12 +35,15 @@
       let collectionView = SnagCollectionView(
         frame: .zero,
         collectionViewLayout: UIKitOutlineCoordinator<Element, RowContent>.layout(
-          for: appearance.style))
+          for: appearance.style, isLevel: level != nil))
       collectionView.backgroundColor = .clear
       context.coordinator.attach(to: collectionView)
       context.coordinator.update(
         with: self, layoutDirection: context.environment.layoutDirection,
         dynamicTypeSize: context.environment.dynamicTypeSize, locale: context.environment.locale)
+      context.coordinator.refresh.update(
+        refreshAction: context.environment.refresh ?? inheritedRefresh,
+        isEnabled: behavior.activeEditing == nil)
       return collectionView
     }
 
@@ -41,6 +51,10 @@
       context.coordinator.update(
         with: self, layoutDirection: context.environment.layoutDirection,
         dynamicTypeSize: context.environment.dynamicTypeSize, locale: context.environment.locale)
+      // `refreshable(action:)` of the host, or of a drill-down level.
+      context.coordinator.refresh.update(
+        refreshAction: context.environment.refresh ?? inheritedRefresh,
+        isEnabled: behavior.activeEditing == nil)
     }
 
     static func dismantleUIView(
@@ -63,8 +77,11 @@
     private var dataSource: UICollectionViewDiffableDataSource<Int, ID>?
     private var renderer: Renderer?
     private let renameOwnership = OutlineRenameOwnership<ID>()
+    /// Pull to refresh, driven by SwiftUI's refresh action.
+    let refresh = OutlineRefresh()
     private var tree = OutlineTree<Element>([], children: { _ in nil })
     private var appliedStyle: SnagOutlineStyle?
+    private var appliedIsLevel = false
     private var hasLoaded = false
     /// Set while the coordinator changes the collection view itself, so UIKit's callbacks for
     /// those changes are not mistaken for user interaction and written back into the bindings.
@@ -79,16 +96,29 @@
     /// A list layout in the style's appearance, asking `swipeActions` for each row's swipe
     /// actions at the leading and trailing edge.
     static func layout(
-      for style: SnagOutlineStyle,
+      for style: SnagOutlineStyle, isLevel: Bool = false,
       swipeActions: ((IndexPath, HorizontalEdge) -> UISwipeActionsConfiguration?)? = nil
     ) -> UICollectionViewCompositionalLayout {
+      // A drill-down level is a plain list, like a folder in the Files app on iPhone; a sidebar
+      // list belongs next to a detail column. Plain rows also suit the clear background, which
+      // would hide the cards of an inset grouped list in light mode only.
       let appearance: UICollectionLayoutListConfiguration.Appearance =
         switch style {
-        case .automatic, .sidebar: .sidebar
+        case .automatic: isLevel ? .plain : .sidebar
+        case .sidebar: .sidebar
         case .plain: .plain
         }
       var configuration = UICollectionLayoutListConfiguration(appearance: appearance)
       configuration.backgroundColor = .clear
+      if isLevel {
+        // The navigation bar ends the level at the top, as in the Files app: no line above the
+        // first row.
+        configuration.itemSeparatorHandler = { indexPath, separator in
+          var separator = separator
+          if indexPath.item == 0 { separator.topSeparatorVisibility = .hidden }
+          return separator
+        }
+      }
       if let swipeActions {
         configuration.leadingSwipeActionsConfigurationProvider = { swipeActions($0, .leading) }
         configuration.trailingSwipeActionsConfigurationProvider = { swipeActions($0, .trailing) }
@@ -99,6 +129,9 @@
     /// Connects the coordinator to a collection view as its data source owner and delegate.
     func attach(to collectionView: UICollectionView) {
       self.collectionView = collectionView
+      refresh.attach(to: collectionView)
+      collectionView.allowsSelectionDuringEditing = true
+      collectionView.allowsMultipleSelectionDuringEditing = true
       collectionView.delegate = self
       collectionView.dragDelegate = self
       collectionView.dropDelegate = self
@@ -169,19 +202,26 @@
       isApplyingUpdate = true
       defer { isApplyingUpdate = false }
 
-      if appliedStyle != renderer.appearance.style {
+      if appliedStyle != renderer.appearance.style || appliedIsLevel != (renderer.level != nil) {
         // Also on the first update: the layout from `makeUIView` cannot reach the coordinator for
         // swipe actions yet.
         collectionView.setCollectionViewLayout(
-          Self.layout(for: renderer.appearance.style) { [weak self] indexPath, edge in
+          Self.layout(for: renderer.appearance.style, isLevel: renderer.level != nil) {
+            [weak self] indexPath, edge in
             self?.swipeActionsConfiguration(at: indexPath, edge: edge)
           },
           animated: false)
         appliedStyle = renderer.appearance.style
+        appliedIsLevel = renderer.level != nil
       }
       switch renderer.selection {
       case .none, .single: collectionView.allowsMultipleSelection = false
       case .multiple: collectionView.allowsMultipleSelection = true
+      }
+      let editing = renderer.behavior.activeEditing
+      if collectionView.isEditing != (editing != nil) {
+        // UIKit shows the selection circles; the selection is applied again below.
+        collectionView.isEditing = editing != nil
       }
       // With a native menu — or none — UIKit shares the long press between dragging and the menu.
       // A SwiftUI menu lives in the hosted row, so the row starts drags itself, next to its menu;
@@ -200,23 +240,33 @@
       synchronizeSpringLoading()
       refreshVisibleCells()
       let selected = selectedIDs(in: renderer.selection)
-      if selected != lastAppliedSelection, selected.count == 1 {
-        focusedItemID = selected.first
+      if let editing {
+        // The rows selected for editing replace the normal selection on screen; the normal
+        // selection returns when editing ends.
+        applySelection(editing.selection.wrappedValue)
+        pruneEditingSelection()
+      } else {
+        if selected != lastAppliedSelection, selected.count == 1 {
+          focusedItemID = selected.first
+        }
+        lastAppliedSelection = selected
+        applySelection(selected)
+        reveal.hostSelected(
+          selected, in: tree, expansion: renderer.$expansion,
+          reveals: renderer.behavior.revealsSelection
+            && renderer.behavior.navigation?.request.wrappedValue == nil)
+        scrollToRevealedElement()
       }
-      lastAppliedSelection = selected
-      applySelection(selected)
-      reveal.hostSelected(
-        selected, in: tree, expansion: renderer.$expansion,
-        reveals: renderer.behavior.revealsSelection
-          && renderer.behavior.navigation?.request.wrappedValue == nil)
-      scrollToRevealedElement()
       navigation.update(renderer.behavior.navigation) { [weak self] request in
         self?.navigate(request) ?? .outlineUnavailable
       }
-      hierarchyReveal.update(
-        tree: tree, previous: oldTree, selection: selected,
-        navigationPending: renderer.behavior.navigation?.request.wrappedValue != nil
-      ) { [weak self] request in self?.revealHierarchy(request) }
+      // Moved elements stay in their level; there is no expansion to open for them.
+      if renderer.level == nil {
+        hierarchyReveal.update(
+          tree: tree, previous: oldTree, selection: selected,
+          navigationPending: renderer.behavior.navigation?.request.wrappedValue != nil
+        ) { [weak self] request in self?.revealHierarchy(request) }
+      }
     }
 
     /// Reveals elements the host selects; see `outlineRevealsSelection(_:)`.
@@ -229,6 +279,7 @@
     func hierarchySettled() async { await hierarchyReveal.settled() }
 
     func detach() {
+      refresh.cancel()
       reveal.cancel()
       renameOwnership.invalidate()
       hierarchyReveal.cancel()
@@ -271,9 +322,12 @@
       isApplyingUpdate = true
       defer { isApplyingUpdate = false }
       if let id = request.target {
-        renderer.expansion.formUnion(tree.ancestors(of: id))
-        dataSource.apply(
-          sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: false)
+        // A level shows its elements without expanding anything; the stack opened the level.
+        if renderer.level == nil {
+          renderer.expansion.formUnion(tree.ancestors(of: id))
+          dataSource.apply(
+            sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: false)
+        }
         applySelection(selectedIDs(in: renderer.selection))
         collectionView.layoutIfNeeded()
         guard let indexPath = dataSource.indexPath(for: id), displayedRowsContain(id) else {
@@ -319,13 +373,27 @@
 
     /// Whether the element's row is shown, i.e. all of its ancestors are expanded.
     private func displayedRowsContain(_ id: ID) -> Bool {
-      tree.ancestors(of: id).allSatisfy(displayedExpansion.contains)
+      if let level = renderer?.level {
+        return tree.contains(id) && tree.parent(of: id) == level.container
+      }
+      return tree.ancestors(of: id).allSatisfy(displayedExpansion.contains)
+    }
+
+    /// The rows shown, in display order: the visible part of the tree, or the rows of the level.
+    var displayedRows: [VisibleRow<ID>] {
+      if let level = renderer?.level { return tree.levelRows(of: level.container) }
+      return tree.visibleRows(expanded: displayedExpansion)
     }
 
     /// The whole tree as a hierarchical section snapshot; UIKit shows the children of expanded
     /// items and animates the difference to the previous snapshot.
     func sectionSnapshot(expanded: Set<ID>) -> NSDiffableDataSourceSectionSnapshot<ID> {
       var snapshot = NSDiffableDataSourceSectionSnapshot<ID>()
+      if let level = renderer?.level {
+        // One level: its elements, without the children of its containers.
+        snapshot.append(tree.children(of: level.container))
+        return snapshot
+      }
       snapshot.append(tree.roots)
       var pending = tree.roots
       while let parent = pending.popLast() {
@@ -364,12 +432,20 @@
       cellElements[ObjectIdentifier(cell)] = id
       guard let renderer, let element = tree.element(id), let node = tree.node(id) else { return }
       let children = node.children ?? []
-      let row = VisibleRow(
-        id: id, depth: renderer.behavior.indentationDepth(of: id, in: tree), parent: node.parent,
-        index: node.index, isExpandable: node.children != nil,
-        isExpanded: !children.isEmpty && displayedExpansion.contains(id),
-        childCount: children.count)
-      let sectionTitle = renderer.behavior.sectionTitle(of: id, in: tree)
+      let isLevel = renderer.level != nil
+      // A level opens containers as levels of their own: no indentation, chevron or expansion.
+      let row =
+        isLevel
+        ? VisibleRow(
+          id: id, depth: 0, parent: node.parent, index: node.index, isExpandable: false,
+          isExpanded: false, childCount: 0)
+        : VisibleRow(
+          id: id, depth: renderer.behavior.indentationDepth(of: id, in: tree), parent: node.parent,
+          index: node.index, isExpandable: node.children != nil,
+          isExpanded: !children.isEmpty && displayedExpansion.contains(id),
+          childCount: children.count)
+      // Sections are rows of the root level, which lists them.
+      let sectionTitle = isLevel ? nil : renderer.behavior.sectionTitle(of: id, in: tree)
       let badge = renderer.behavior.badge?(element)
       let accessory = renderer.behavior.rowAccessory?(element) ?? nil
       // The minimum covers the whole row: the cell's vertical margins are part of it.
@@ -387,7 +463,7 @@
       let menuIDs = activatedIDs(for: id)
       let indicator = dropIndicator
       let indentation = renderer.appearance.indentation
-      let togglesOnTap = !canSelect(id)
+      let togglesOnTap = !isLevel && !canSelect(id)
       let layoutDirection = self.layoutDirection
       let dynamicTypeSizeOverride = self.dynamicTypeSizeOverride
       let locale = self.locale
@@ -395,9 +471,11 @@
       let canMoveDown = canReorder(id, direction: .down)
       let canIndent = canMoveHierarchy(id, direction: .indent)
       let canOutdent = canMoveHierarchy(id, direction: .outdent)
+      let isEditing = renderer.behavior.activeEditing != nil
       cell.contentConfiguration = UIHostingConfiguration {
         let content = OutlineRowView(
           row: row, indentation: renderer.appearance.indentation, isExpanded: row.isExpanded,
+          showsDisclosure: !isLevel,
           sectionTitle: sectionTitle, badge: badge,
           accessory: sectionTitle == nil ? accessory : nil,
           togglesOnTap: togglesOnTap,
@@ -418,9 +496,11 @@
         )
         .environment(
           \.outlineRenameSession,
-          renderer.behavior.renameSession(for: id, in: tree) { [weak self] in
-            self?.takeFocusBack()
-          }
+          isEditing
+            ? nil
+            : renderer.behavior.renameSession(for: id, in: tree) { [weak self] in
+              self?.takeFocusBack()
+            }
         )
         .frame(minHeight: minimumContentHeight)
         .modifier(RowMenu(menu: menu.map { menu in { menu(menuIDs) } }))
@@ -453,11 +533,25 @@
       }
       .margins(.vertical, Self.rowVerticalMargin)
       cell.indentationLevel = 0
-      cell.accessories = []
+      var accessories: [UICellAccessory] = []
+      if renderer.behavior.editing != nil, canSelectWhileEditing(id) {
+        // Shown and hidden by UIKit with the collection view's editing state.
+        accessories.append(.multiselect(displayed: .whenEditing))
+      }
+      if isLevel, node.children != nil {
+        // A container opens its level; the indicator says so, like a navigation link. While
+        // editing, a tap selects the container instead.
+        accessories.append(.disclosureIndicator(displayed: .whenNotEditing))
+      }
+      cell.accessories = accessories
     }
 
     /// Expands or collapses an item on the user's behalf.
     private func toggle(_ id: ID) {
+      if let level = renderer?.level {
+        if tree.isExpandable(id) { level.open(id) }
+        return
+      }
       guard !tree.children(of: id).isEmpty else { return }
       userChangedExpansion(of: id, expanded: !displayedExpansion.contains(id))
     }
@@ -472,7 +566,9 @@
 
     /// The expansion shown: the binding plus elements spring-loaded open during the current drag.
     var displayedExpansion: Set<ID> {
-      (renderer?.expansion ?? []).union(springLoaded)
+      // A level never shows children below its rows.
+      if renderer?.level != nil { return [] }
+      return (renderer?.expansion ?? []).union(springLoaded)
     }
 
     private func userChangedExpansion(of id: ID, expanded: Bool) {
@@ -517,6 +613,12 @@
     private func writeSelection() {
       guard !isApplyingUpdate, let renderer else { return }
       let ids = selectedItemIDs
+      if let editing = renderer.behavior.activeEditing {
+        // Only rows on screen can be selected for editing, so they make up the whole selection.
+        let selected = Set(ids)
+        if editing.selection.wrappedValue != selected { editing.selection.wrappedValue = selected }
+        return
+      }
       reveal.userSelected(Set(ids))
       switch renderer.selection {
       case .none:
@@ -524,7 +626,12 @@
       case .single(let binding):
         if binding.wrappedValue != ids.first { binding.wrappedValue = ids.first }
       case .multiple(let binding):
-        let selected = Set(ids)
+        var selected = Set(ids)
+        if let level = renderer.level {
+          // This level shows only its own elements; the selection elsewhere stays.
+          let shown = Set(tree.children(of: level.container))
+          selected.formUnion(binding.wrappedValue.subtracting(shown))
+        }
         if binding.wrappedValue != selected { binding.wrappedValue = selected }
       }
     }
@@ -544,13 +651,54 @@
 
     private func canSelect(_ id: ID) -> Bool {
       guard let renderer else { return false }
+      if renderer.behavior.activeEditing != nil { return canSelectWhileEditing(id) }
       if case .none = renderer.selection { return false }
+      // In a level, a tap on a container opens it instead of selecting it.
+      if renderer.level != nil {
+        guard !tree.isExpandable(id), let element = tree.element(id) else { return false }
+        return renderer.behavior.canSelect(element)
+      }
       return renderer.behavior.canSelect(id, in: tree)
+    }
+
+    /// Whether the user can pick `id` while editing; section headers of the tree never.
+    private func canSelectWhileEditing(_ id: ID) -> Bool {
+      guard let renderer, let editing = renderer.behavior.editing, let element = tree.element(id)
+      else { return false }
+      if renderer.level == nil, renderer.behavior.sectionTitle(of: id, in: tree) != nil {
+        return false
+      }
+      return editing.canSelect?(element) ?? true
+    }
+
+    /// The selection a drag of a selected row takes along: the rows picked while editing, or a
+    /// multiple selection.
+    private func multipleSelection(of renderer: Renderer) -> Set<ID>? {
+      if let editing = renderer.behavior.activeEditing { return editing.selection.wrappedValue }
+      if case .multiple(let binding) = renderer.selection { return binding.wrappedValue }
+      return nil
+    }
+
+    /// Removes rows from the editing selection that the tree no longer shows: gone, or hidden in
+    /// a collapsed container. Levels leave this to the drill-down stack, which knows the level on
+    /// top; the levels below it stay in place.
+    private func pruneEditingSelection() {
+      guard renderer?.level == nil, let editing = renderer?.behavior.activeEditing else { return }
+      let current = editing.selection.wrappedValue
+      guard !current.isEmpty else { return }
+      let shown = Set(displayedRows.map(\.id))
+      let kept = current.filter(shown.contains)
+      guard kept.count != current.count else { return }
+      // Not during SwiftUI's update of the view.
+      Task { @MainActor in
+        if editing.selection.wrappedValue == current { editing.selection.wrappedValue = kept }
+      }
     }
 
     /// Keyboard movement and UIKit focus must agree on which rows can be entered.
     private func canFocus(_ id: ID) -> Bool {
-      canSelect(id) || !tree.children(of: id).isEmpty
+      if renderer?.level != nil { return canSelect(id) || tree.isExpandable(id) }
+      return canSelect(id) || !tree.children(of: id).isEmpty
     }
 
     private var keyboardItemID: ID? {
@@ -562,7 +710,7 @@
 
     func canHandleKeyboardAction(_ action: OutlineKeyboardAction) -> Bool {
       if action == .previous || action == .next {
-        return tree.visibleRows(expanded: displayedExpansion).contains {
+        return displayedRows.contains {
           canFocus($0.id)
         }
       }
@@ -579,12 +727,16 @@
       case .previous, .next:
         return true
       case .expand:
+        if renderer?.level != nil { return tree.isExpandable(id) }
         return !tree.children(of: id).isEmpty
       case .collapse:
+        if let level = renderer?.level { return level.close != nil }
         return !tree.children(of: id).isEmpty || tree.parent(of: id) != nil
       case .toggle:
+        if renderer?.level != nil, tree.isExpandable(id) { return true }
         return !tree.children(of: id).isEmpty || renderer?.behavior.primaryAction != nil
       case .activate:
+        if renderer?.level != nil, tree.isExpandable(id) { return true }
         return renderer?.behavior.primaryAction != nil
           || (!canSelect(id) && !tree.children(of: id).isEmpty)
       }
@@ -595,13 +747,29 @@
       guard canHandleKeyboardAction(action) else { return }
       if action != .indent && action != .outdent { hierarchyReveal.cancel() }
       if keyboardItemID == nil, action == .previous || action == .next {
-        let candidates = tree.visibleRows(expanded: displayedExpansion).filter {
+        let candidates = displayedRows.filter {
           canFocus($0.id)
         }
         if let row = action == .next ? candidates.first : candidates.last { focus(row.id) }
         return
       }
       guard let id = keyboardItemID else { return }
+      // In a level, the forward arrow, Space and Return open a container, and the backward arrow
+      // returns to the level above.
+      if let level = renderer?.level {
+        switch action {
+        case .expand, .toggle, .activate:
+          if tree.isExpandable(id) {
+            level.open(id)
+            return
+          }
+        case .collapse:
+          level.close?()
+          return
+        default:
+          break
+        }
+      }
       let children = tree.children(of: id)
       switch action {
       case .indent, .outdent:
@@ -609,7 +777,7 @@
       case .moveUp, .moveDown:
         _ = reorder(id, direction: action == .moveUp ? .up : .down)
       case .previous, .next:
-        let rows = tree.visibleRows(expanded: displayedExpansion)
+        let rows = displayedRows
         guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
         let step = action == .next ? 1 : -1
         var next = index + step
@@ -641,6 +809,7 @@
     }
 
     private func activate(_ id: ID) {
+      guard renderer?.behavior.activeEditing == nil else { return }
       renderer?.behavior.primaryAction?(activatedIDs(for: id))
     }
 
@@ -719,7 +888,10 @@
     func collectionView(
       _ collectionView: UICollectionView, selectionFollowsFocusForItemAt indexPath: IndexPath
     ) -> Bool {
-      guard let id = dataSource?.itemIdentifier(for: indexPath) else { return false }
+      // While editing, moving the focus must not change which rows are picked.
+      guard renderer?.behavior.activeEditing == nil,
+        let id = dataSource?.itemIdentifier(for: indexPath)
+      else { return false }
       return canSelect(id)
     }
 
@@ -745,15 +917,18 @@
       case line(ID, atBottom: Bool, depth: Int)
     }
 
-    /// The private type that marks rows dragged from this outline.
-    ///
-    /// Unique per outline, so drops can recognize their own drags synchronously. Visible only
-    /// within this process, it needs no declaration in the app's Info.plist and never leaves the
-    /// app.
-    private let draggedRowType = "io.github.kerker00.gmsnagnav.outline-row.\(UUID().uuidString)"
+    /// The private type that marks rows dragged from this outline; see `OutlineDragContext`.
+    private var draggedRowType: String { dragContext.rowType }
 
     /// The elements of the drag that is in progress, recorded when it begins.
-    private(set) var currentDragIDs: [ID] = []
+    private(set) var currentDragIDs: [ID] {
+      get { dragContext.ids }
+      set { dragContext.ids = newValue }
+    }
+
+    /// This outline's own drag context, unless the levels of a drill-down stack share one.
+    private let ownDragContext = OutlineDragContext<ID>()
+    private var dragContext: OutlineDragContext<ID> { renderer?.dragContext ?? ownDragContext }
 
     /// The frames of the visible rows when the drag entered the list, in display order.
     ///
@@ -787,12 +962,11 @@
       var ids =
         tree.element(id).map { renderer?.behavior.isDraggable($0) == true } == true
         ? [id] : []
-      if let renderer, case .multiple(let binding) = renderer.selection,
-        !ids.isEmpty, binding.wrappedValue.contains(id)
+      if let renderer, !ids.isEmpty, let group = multipleSelection(of: renderer),
+        group.contains(id)
       {
-        ids = tree.visibleRows(expanded: displayedExpansion).map(\.id).filter { row in
-          binding.wrappedValue.contains(row)
-            && tree.element(row).map(renderer.behavior.isDraggable) == true
+        ids = displayedRows.map(\.id).filter { row in
+          group.contains(row) && tree.element(row).map(renderer.behavior.isDraggable) == true
         }
       }
       currentDragIDs = ids
@@ -856,13 +1030,17 @@
     func dropTarget(
       over row: Int?, verticalFraction: CGFloat, in rows: [VisibleRow<ID>]
     ) -> OutlineDropTarget<ID> {
+      let container = renderer?.level?.container
       guard let row, rows.indices.contains(row) else {
-        return .insert(into: nil, at: tree.roots.count)
+        return .insert(into: container, at: tree.children(of: container).count)
       }
       if (0.25...0.75).contains(verticalFraction) {
         return .onto(rows[row].id)
       }
-      return tree.dropTarget(forGap: verticalFraction < 0.25 ? row : row + 1, in: rows)
+      let gap = verticalFraction < 0.25 ? row : row + 1
+      // Above the first row of a level: at the start of its container.
+      if renderer?.level != nil, gap == 0 { return .insert(into: container, at: 0) }
+      return tree.dropTarget(forGap: gap, in: rows)
     }
 
     func collectionView(
@@ -880,7 +1058,7 @@
         return UICollectionViewDropProposal(operation: .forbidden)
       }
       let location = session.location(in: collectionView)
-      let rows = tree.visibleRows(expanded: displayedExpansion)
+      let rows = displayedRows
       let frames = dragRowFrames ?? captureRowFrames(count: rows.count)
       let hit = Self.row(at: location.y, in: frames)
       let target = dropTarget(over: hit.row, verticalFraction: hit.fraction, in: rows)
@@ -1002,7 +1180,12 @@
       if target.childIndex == nil, let id = target.parent, !tree.children(of: id).isEmpty,
         !displayedExpansion.contains(id)
       {
-        candidate = id
+        // In a level, only the containers it lists open, as a level of their own.
+        if let level = renderer?.level {
+          if tree.parent(of: id) == level.container { candidate = id }
+        } else {
+          candidate = id
+        }
       }
       guard
         candidate != springLoadCandidate
@@ -1025,6 +1208,11 @@
           return
         }
         guard !self.tree.children(of: candidate).isEmpty else { return }
+        if let level = self.renderer?.level {
+          // The drag continues in the pushed level, which shares this drag's context.
+          level.open(candidate)
+          return
+        }
         self.springLoaded.append(candidate)
         self.applySpringLoadedExpansion()
       }
@@ -1084,7 +1272,7 @@
     /// The indentation of the children of `parent`: one level deeper, except below a section
     /// header, whose entries are not indented.
     private func childIndentationDepth(of parent: ID) -> Int {
-      guard let behavior = renderer?.behavior else { return 0 }
+      guard let behavior = renderer?.behavior, renderer?.level == nil else { return 0 }
       if behavior.sectionTitle(of: parent, in: tree) != nil { return 0 }
       return behavior.indentationDepth(of: parent, in: tree) + 1
     }
@@ -1116,7 +1304,9 @@
     /// `id` alone. Selected elements that the data no longer contains are left out.
     func activatedIDs(for id: ID) -> Set<ID> {
       guard let renderer else { return [id] }
-      let selected = selectedIDs(in: renderer.selection)
+      let selected =
+        renderer.behavior.activeEditing?.selection.wrappedValue
+        ?? selectedIDs(in: renderer.selection)
       return selected.contains(id) ? selected.filter(tree.contains) : [id]
     }
 
@@ -1153,7 +1343,9 @@
         case .leading: renderer?.behavior.leadingSwipeActions
         case .trailing: renderer?.behavior.trailingSwipeActions
         }
-      guard let swipe, let id = dataSource?.itemIdentifier(for: indexPath) else { return nil }
+      guard let swipe, renderer?.behavior.activeEditing == nil,
+        let id = dataSource?.itemIdentifier(for: indexPath)
+      else { return nil }
       let actions = swipe.actions(id).compactMap(Self.contextualAction(for:))
       guard !actions.isEmpty else { return nil }
       let configuration = UISwipeActionsConfiguration(actions: actions)
@@ -1212,6 +1404,7 @@
       _ collectionView: UICollectionView, performPrimaryActionForItemAt indexPath: IndexPath
     ) {
       guard let primaryAction = renderer?.behavior.primaryAction,
+        renderer?.behavior.activeEditing == nil,
         let id = dataSource?.itemIdentifier(for: indexPath)
       else { return }
       primaryAction(activatedIDs(for: id))
@@ -1221,6 +1414,12 @@
       _ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath
     ) -> Bool {
       guard let id = dataSource?.itemIdentifier(for: indexPath) else { return false }
+      if renderer?.behavior.activeEditing != nil { return canSelectWhileEditing(id) }
+      if let level = renderer?.level, tree.isExpandable(id) {
+        // A tap on a container opens its level; the row only flashes its highlight.
+        level.open(id)
+        return false
+      }
       return canSelect(id)
     }
 

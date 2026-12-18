@@ -76,6 +76,9 @@ one SwiftUI API for arbitrarily deep trees with selection, expansion and real dr
 - Explicit reveal and keyboard-focus requests, including an already-selected element
 - Incremental, animated updates when your data changes
 - Navigation of collapsed split views, such as on iPhone, from the selection
+- One level at a time on iPhone, like the Files app, with a title and toolbar per level
+- Pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action
+- An editing mode on iOS and iPadOS that picks several rows for your own actions
 - Demo app for macOS and iOS
 
 ## Requirements
@@ -89,7 +92,7 @@ Add the package with Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.6.0")
+    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.7.0")
 ]
 ```
 
@@ -202,6 +205,25 @@ SnagOutline(files, children: \.children, selection: $selection) { file in
 Native rows keep their height. A click or tap on an accessory runs only its own action. See
 [Row details and accessories](Sources/GMSnagNav/GMSnagNav.docc/RowDetails.md).
 
+## iPhone navigation
+
+In a compact width, show one level at a time, like the Files app, and let the user pick rows for
+your actions:
+
+```swift
+SnagOutline(library.roots, children: \.children, selection: $selection) { item in
+  OutlineLabel(item.name, systemImage: item.systemImage)
+}
+.outlineDrillDown(path: $openFolders) { level in
+  level.navigationTitle(level.element.name)
+}
+.outlineEditing(isEditing, selection: $picked)
+.refreshable { await library.reload() }
+```
+
+Regular widths and macOS keep the full tree. See
+[Platform Differences](Sources/GMSnagNav/GMSnagNav.docc/PlatformDifferences.md).
+
 ## Reordering without dragging
 
 Apply `.outlineReorderable()` alongside `.onOutlineDrop(validate:perform:)` to offer
@@ -267,10 +289,11 @@ The host controls search filters and split-view visibility. See
 
 ## Roadmap
 
-The latest published release is [0.6.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.6.0).
-It adds rows with details: a subtitle in `OutlineLabel`, content-sized row heights and row
-accessories with controls of their own. Rows that use none of them keep their native height and
-behavior. See the [changelog](CHANGELOG.md#060---2026-12-04).
+The latest published release is [0.7.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.7.0).
+It brings iPhone navigation: one level at a time in a compact width, like the Files app, pull to
+refresh through SwiftUI's `refreshable` action, and an editing mode for actions on several rows.
+Regular widths and macOS keep the full tree. See the
+[changelog](CHANGELOG.md#070---2026-12-18).
 
 Upcoming milestones are proposed scope, not release dates or guarantees. Features may move
 between milestones as integration and measurements reveal needs.
@@ -281,14 +304,14 @@ between milestones as integration and measurements reveal needs.
 | **0.5.1** | Released | Reliability fixes for deep-tree updates, rename/reveal ownership, pinned actions, native row reuse, spring loading and iPad keyboard behavior. |
 | **0.5.2** | Released | `OutlineLabel` titles line up across symbols of different widths, in a fixed icon column that scales with Dynamic Type. |
 | **0.6.0** | Released | Rows with details: `OutlineLabel` subtitles, content-sized row heights, and row accessories whose controls act without selecting or dragging the row. |
-| **0.7.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
-| **0.8.0** | Planned | iOS editing mode: selection, deletion and reordering integrated with the host's `EditMode`, plus pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload. |
+| **0.7.0** | Released | iPhone navigation: one level at a time in a compact width, like the Files app, with a title and toolbar per level; an iOS editing mode that picks several rows for host actions such as Delete and Move, driven by the host's editing state; pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload; and dragging rows into deeper levels. |
+| **0.8.0** | Next planned | Host-defined drag previews and drag-session lifecycle callbacks, with native fallbacks and defined cancellation/teardown behavior. |
 | **0.9.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |
 | **0.10.x** | Planned | Large-tree benchmarks and measured optimizations, integration hardening, documentation and API review. Evaluate host-owned asynchronous loading after the benchmarks. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
 
 The [review register](Review.md) records the fixes shipped in 0.5.1 and the remaining
-architecture, accessibility and integration work for these milestones. Work on 0.7 starts
+architecture, accessibility and integration work for these milestones. Work on 0.8 starts
 with the drag-session lifecycle contract before exposing new preview or lifecycle hooks.
 
 Before 1.0, measure trees with 1,000, 10,000 and 50,000 elements, both mostly collapsed and

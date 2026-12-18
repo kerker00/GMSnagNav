@@ -35,7 +35,8 @@ import SwiftUI
 ///
 /// A collapsed `NavigationSplitView`, such as on iPhone, navigates to its detail column by itself
 /// only for selections in a SwiftUI `List`. Apply `outlineCompactNavigation(selection:column:)`
-/// to the split view for the same behavior with an outline.
+/// to the split view for the same behavior with an outline. To show one level at a time there,
+/// like the Files app, add `outlineDrillDown(path:level:)`.
 public struct SnagOutline<Data: RandomAccessCollection, RowContent: View>: View
 where Data.Element: Identifiable, Data.Element.ID: Sendable {
   /// The type of the elements shown in the outline.
@@ -52,7 +53,13 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
   var appearance = OutlineAppearance()
 
   @State private var internalExpansion: Set<ID> = []
+  @State private var internalDrillDownPath: [ID] = []
   @Environment(\.springLoadingBehavior) private var springLoadingBehavior
+  #if os(iOS)
+    /// Whether the window is compact, so a split view around the outline collapses; `nil` until
+    /// the outline has a window.
+    @State private var windowIsCompact: Bool?
+  #endif
 
   /// Creates an outline with single selection.
   ///
@@ -150,16 +157,40 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
       .modifier(EmptySpaceContextMenu(selection: selection, behavior: behavior))
       .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
     #else
-      UIKitOutlineRenderer(
-        tree: tree,
-        selection: selection,
-        expansion: expansion ?? $internalExpansion,
-        behavior: behavior,
-        appearance: appearance,
-        springLoading: springLoadingBehavior,
-        rowContent: rowContent
-      )
-      .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+      Group {
+        if let drillDown = behavior.drillDown,
+          windowIsCompact ?? WindowSizeClassReader.initialGuess
+        {
+          OutlineDrillDownStack(
+            tree: tree,
+            selection: selection,
+            expansion: expansion ?? $internalExpansion,
+            behavior: behavior,
+            appearance: appearance,
+            springLoading: springLoadingBehavior,
+            handler: drillDown,
+            path: drillDown.path ?? $internalDrillDownPath,
+            rowContent: rowContent
+          )
+          .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+        } else {
+          UIKitOutlineRenderer(
+            tree: tree,
+            selection: selection,
+            expansion: expansion ?? $internalExpansion,
+            behavior: behavior,
+            appearance: appearance,
+            springLoading: springLoadingBehavior,
+            rowContent: rowContent
+          )
+          .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+        }
+      }
+      .background {
+        if behavior.drillDown != nil {
+          WindowSizeClassReader(isCompact: $windowIsCompact)
+        }
+      }
     #endif
   }
 }
@@ -257,6 +288,10 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var rowSizing: ((Element) -> OutlineRowSizing)?
   /// The accessory of an element's row; `nil` for rows without one.
   var rowAccessory: ((Element) -> AnyView?)?
+  /// Levels in a compact width; see `outlineDrillDown(path:level:)`.
+  var drillDown: OutlineDrillDownHandler<Element>?
+  /// Selecting several rows for actions on iOS; see `outlineEditing(_:selection:canSelect:)`.
+  var editing: OutlineEditing<Element>?
 
   func canSelect(_ element: Element) -> Bool {
     isSelectable?(element) ?? true

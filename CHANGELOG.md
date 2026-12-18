@@ -7,6 +7,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
+iPhone navigation: one level at a time in a compact width, like the Files app, with pull to
+refresh and an editing mode for the host's actions on several rows. Regular widths and macOS keep
+the full tree; existing outlines that use none of the new modifiers are unchanged.
+
+### Added
+
+- `outlineDrillDown(path:level:)` with `OutlineLevel`: in a compact width, such as on iPhone, the
+  outline shows one level at a time, like the Files app. A tap on a container pushes a level
+  with its children onto a navigation stack of the outline's own; each level gets its title and
+  toolbar from the `level` closure. Containers show a disclosure indicator, rows have no
+  indentation, and the path binding names the open containers. Selections and navigation
+  requests open the levels above their element; dragging a row onto a container opens its level.
+  In a regular width and on macOS the outline is unchanged.
+- Pull to refresh on iOS and iPadOS: apply SwiftUI's `refreshable(action:)` to the outline, as
+  to a `List`. A native refresh control spins until the action returns; pulls during a refresh
+  start nothing new, and removing the outline cancels the action's task. Drill-down levels offer
+  the outline's action, or their own. macOS ignores the action.
+- `outlineEditing(_:selection:canSelect:)`: an editing mode on iOS and iPadOS, like Select in the
+  Files app. Rows show selection circles, and taps pick rows, containers included, into a
+  selection of their own for the host's actions, such as Delete and Move. The normal selection
+  stays and returns when editing ends. Swipe actions, pull to refresh, renaming and the primary
+  action pause; context menus and drags act on the picked rows. Picked rows are always visible
+  rows: collapsing a container drops the rows below it, and in a drill-down only the level on
+  top keeps picked rows. macOS ignores the modifier.
+- Demo app: folders open as levels of their own on iPhone, each with a + menu for new items.
+  Pulling the list down simulates a reload and shows its time below the outline. Select picks
+  rows for Move and Delete in a bottom bar.
+
 ## [0.6.0] - 2026-12-04
 
 Rows with details: a subtitle in `OutlineLabel`, content-sized row heights and accessories with
@@ -310,7 +340,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/kerker00/GMSnagNav/compare/0.5.2...0.6.0
 [0.5.2]: https://github.com/kerker00/GMSnagNav/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/kerker00/GMSnagNav/compare/0.5.0...0.5.1

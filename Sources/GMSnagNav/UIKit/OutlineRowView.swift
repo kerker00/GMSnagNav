@@ -7,6 +7,8 @@
     /// The horizontal distance between two nesting levels.
     let indentation: CGFloat
     let isExpanded: Bool
+    /// Whether the row reserves its leading disclosure column; drill-down levels have none.
+    var showsDisclosure = true
     /// The title of a section header, shown instead of the host's content; `nil` for other rows.
     var sectionTitle: String?
     var badge: OutlineBadge?
@@ -59,7 +61,7 @@
 
     private var rowContent: some View {
       HStack(spacing: 4) {
-        disclosure
+        if showsDisclosure { disclosure }
         if togglesOnTap {
           OutlineBadgedContent(badge: badge) { content }
             .frame(maxWidth: .infinity, alignment: .leading)

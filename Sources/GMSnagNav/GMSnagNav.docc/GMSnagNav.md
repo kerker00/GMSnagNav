@@ -55,7 +55,10 @@ rows to their new place.
 - ``SnagOutline/outlineRenaming(_:canRename:onRename:)``
 - ``OutlineRenamableText``
 - ``SnagOutline/outlineSwipeActions(edge:allowsFullSwipe:_:)``
+- ``SnagOutline/outlineEditing(_:selection:canSelect:)``
 - ``SwiftUICore/View/outlineCompactNavigation(selection:column:)``
+- ``SnagOutline/outlineDrillDown(path:level:)``
+- ``OutlineLevel``
 
 ### Badges and status
 

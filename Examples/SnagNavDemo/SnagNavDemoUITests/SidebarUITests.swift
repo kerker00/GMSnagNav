@@ -214,7 +214,7 @@ final class SidebarUITests: XCTestCase {
     try requireSidebarBesideDetail()
     app.terminate()
     app.launchArguments.append("-pin-leading-rows")
-    app.launch()
+    launch()
     select("Work")
     app.typeKey(.downArrow, modifierFlags: [.command, .option])
     assertRow("Work", appearsBefore: "Personal")
@@ -320,14 +320,14 @@ final class SidebarUITests: XCTestCase {
     try requireSidebarBesideDetail()
     app.terminate()
     app.launchArguments.append("-pin-leading-rows")
-    app.launch()
+    launch()
     select("Clients")
     app.typeKey(.leftArrow, modifierFlags: [.command, .option])
     assertDetailLocation("Work › Clients")
     app.terminate()
     app.launchArguments.removeAll { $0 == "-pin-leading-rows" }
     app.launchArguments.append("-sample-section")
-    app.launch()
+    launch()
     select("Favorite Note")
     app.typeKey(.leftArrow, modifierFlags: [.command, .option])
     assertDetailLocation("Favorites › Favorite Note")
@@ -337,7 +337,7 @@ final class SidebarUITests: XCTestCase {
     try requireSidebarBesideDetail()
     app.terminate()
     app.launchArguments.append("-right-to-left")
-    app.launch()
+    launch()
     select("Inbox")
     app.typeKey(.leftArrow, modifierFlags: [.command, .option])
     assertDetailLocation("Archive › Inbox")
@@ -416,7 +416,7 @@ final class SidebarUITests: XCTestCase {
   func testSectionHeadersToggleWithoutSelectingTheirContent() {
     app.terminate()
     app.launchArguments.append("-sample-section")
-    app.launch()
+    launch()
     let header = app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH %@", "Favorites")).firstMatch
     XCTAssertTrue(header.waitForExistence(timeout: 5))
@@ -445,7 +445,7 @@ final class SidebarUITests: XCTestCase {
     func testClickingASectionHeaderKeepsTheSelection() {
       app.terminate()
       app.launchArguments.append("-sample-section")
-      app.launch()
+      launch()
       select("Inbox")
       assertDetailLocation("Inbox")
       let header = app.descendants(matching: .any)
@@ -522,7 +522,7 @@ final class SidebarUITests: XCTestCase {
     #else
       app.terminate()
       app.launchArguments += ["-sidebar-only", "-sample-section"]
-      app.launch()
+      launch()
       let types: XCUIAccessibilityAuditType = [
         .elementDetection, .sufficientElementDescription, .dynamicType, .textClipped,
       ]
@@ -611,14 +611,14 @@ final class SidebarUITests: XCTestCase {
     func testAccessibilityTextSizesWrapRowTitles() {
       app.terminate()
       app.launchArguments.append("-sample-section")
-      app.launch()
+      launch()
       let header = app.descendants(matching: .any)
         .matching(NSPredicate(format: "label BEGINSWITH %@", "Favorites")).firstMatch
       XCTAssertTrue(header.waitForExistence(timeout: 5))
       let standardHeaderHeight = header.frame.height
       app.terminate()
       app.launchArguments.append("-large-text")
-      app.launch()
+      launch()
       let work = row("Work")
       let report = row("Weekly Report")
       XCTAssertTrue(work.waitForExistence(timeout: 5))
@@ -631,7 +631,7 @@ final class SidebarUITests: XCTestCase {
       try requireSidebarBesideDetail()
       app.terminate()
       app.launchArguments.append("-disable-animations")
-      app.launch()
+      launch()
       select("Work")
       row("Work").press(forDuration: 1.2)
       app.buttons["Rename"].tap()
@@ -657,7 +657,7 @@ final class SidebarUITests: XCTestCase {
       try requireSidebarBesideDetail()
       app.terminate()
       app.launchArguments.append("-right-to-left")
-      app.launch()
+      launch()
       select("Work")
       app.typeKey(.rightArrow, modifierFlags: [])
       XCTAssertTrue(row("Weekly Report").waitForNonExistence(timeout: 5))
@@ -773,7 +773,7 @@ final class SidebarUITests: XCTestCase {
       if !app.launchArguments.contains("-disable-context-menus") {
         app.terminate()
         app.launchArguments.append("-disable-context-menus")
-        app.launch()
+        launch()
       }
       let source = row(source)
       // Offsets refer to the whole list cell; the row's label is shorter than its cell.
@@ -810,7 +810,7 @@ final class SidebarUITests: XCTestCase {
       // Without animations, the app becomes idle while the menu is open.
       app.terminate()
       app.launchArguments.append("-disable-animations")
-      app.launch()
+      launch()
       let inbox = row("Inbox")
       XCTAssertTrue(inbox.waitForExistence(timeout: 5))
       inbox.press(forDuration: 1.2)

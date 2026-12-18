@@ -189,6 +189,7 @@ drill-down stack's `.onChange` writes run synchronously. None needs a change.
 1. One shared spring-loading owner for both renderers, replacing the duplicated code; it becomes
    the timer of the hover state in step 4. Done: `OutlineSpringLoader` (`SpringLoader.swift`).
 2. Rename restart moves into a driver type of its own, like navigation and hierarchy reveal.
+   Done: `OutlineRenameRestart` (`Renaming.swift`).
 3. The bare tasks get an owner that cancels them on detach and offers `settled()`, so tests
    wait for them instead of sleeping.
 4. Tests for each: detach, a superseding effect, a removed target, and settlement.

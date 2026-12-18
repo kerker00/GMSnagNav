@@ -1129,7 +1129,7 @@
         case .started:
           return true
         case .restarting:
-          pendingRenameRestart = RenameRestart(id: id)
+          renameRestart.request(id)
           return true
         case .refused:
           break
@@ -1138,21 +1138,13 @@
       return handlePrimaryAction()
     }
 
-    /// An element whose stuck rename starts over after the next update; see `handleReturn()`.
-    private struct RenameRestart {
-      let id: ID
-      let token = UUID()
-    }
+    /// A stuck rename that starts over after the next update; see `handleReturn()`.
+    private let renameRestart = OutlineRenameRestart<ID>()
 
-    private var pendingRenameRestart: RenameRestart?
-    private var renameRestartTask: Task<Void, Never>?
-
-    func renameRestartSettled() async { await renameRestartTask?.value }
+    func renameRestartSettled() async { await renameRestart.settled() }
 
     private func cancelRenameRestart() {
-      pendingRenameRestart = nil
-      renameRestartTask?.cancel()
-      renameRestartTask = nil
+      renameRestart.cancel()
     }
 
     private func canRestartRenaming(_ id: ID) -> Bool {
@@ -1167,26 +1159,13 @@
     /// Names the element of a restarted rename again, once an update has shown its row without
     /// the text field.
     private func restartPendingRename() {
-      guard let request = pendingRenameRestart else { return }
-      guard canRestartRenaming(request.id) else {
-        cancelRenameRestart()
-        return
-      }
-      guard renameRestartTask == nil else { return }
-      // Not during this update: SwiftUI would not notice a change made while it updates.
-      renameRestartTask = Task { @MainActor [weak self] in
-        guard !Task.isCancelled, let self,
-          self.pendingRenameRestart?.token == request.token
-        else { return }
-        guard self.canRestartRenaming(request.id) else {
-          self.cancelRenameRestart()
-          return
-        }
-        self.pendingRenameRestart = nil
-        self.renameRestartTask = nil
-        self.renameOwnership.invalidate()
-        self.renderer?.behavior.renaming?.renaming.wrappedValue = request.id
-      }
+      renameRestart.update(
+        canRestart: { [weak self] id in self?.canRestartRenaming(id) ?? false },
+        restart: { [weak self] id in
+          guard let self else { return }
+          self.renameOwnership.invalidate()
+          self.renderer?.behavior.renaming?.renaming.wrappedValue = id
+        })
     }
 
     /// Runs the primary action independently of the Return-to-rename behavior.

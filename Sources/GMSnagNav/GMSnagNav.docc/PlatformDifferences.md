@@ -187,6 +187,16 @@ expand a container in your drop handler to keep it open after the drop.
 
 On macOS, `springLoadingBehavior(.enabled)` opens containers even when the system setting is off.
 
+### Drag sessions and previews
+
+``SnagOutline/onOutlineDrag(_:)`` reports the same events and outcomes on both platforms. A drag
+begins on macOS when AppKit starts it, and on iOS and iPadOS when the lifted row starts to move.
+
+| | macOS | iOS and iPadOS |
+|---|---|---|
+| Summary from ``SnagOutline/outlineDragPreview(_:)`` | Replaces the row images at the pointer from the start | The lifted row turns into it once the finger moves |
+| Rows added during a drag | Not available | Tapping rows adds them; the summary is drawn again |
+
 ### Drags from outside the outline
 
 On both platforms, an outline accepts only drags that started in the same outline. Rows travel as

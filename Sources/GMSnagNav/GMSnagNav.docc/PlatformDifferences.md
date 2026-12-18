@@ -83,7 +83,9 @@ Containers show a disclosure indicator instead of a triangle, and rows have no i
 | Expansion binding | In use | Unchanged, and ignored |
 
 Each pushed level has its own navigation title and toolbar, which you add in the `level` closure
-with ``OutlineLevel``. The path binding names the open containers and survives a change of size
+with ``OutlineLevel``. A drag can go deeper: resting on a container opens its level, where the
+rows can be dropped. The navigation bar's back button belongs to SwiftUI and does not open the
+level above during a drag; offer a Move to menu for moving rows up. The path binding names the open containers and survives a change of size
 class, for example when an iPad app moves into Slide Over.
 
 ### Editing

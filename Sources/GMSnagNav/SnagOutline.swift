@@ -279,6 +279,8 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var rowAccessory: ((Element) -> AnyView?)?
   /// Levels in a compact width; see `outlineDrillDown(path:level:)`.
   var drillDown: OutlineDrillDownHandler<Element>?
+  /// Selecting several rows for actions on iOS; see `outlineEditing(_:selection:canSelect:)`.
+  var editing: OutlineEditing<Element>?
 
   func canSelect(_ element: Element) -> Bool {
     isSelectable?(element) ?? true

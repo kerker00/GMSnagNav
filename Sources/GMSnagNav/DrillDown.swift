@@ -139,6 +139,18 @@ struct OutlineLevelPresentation<ID: Hashable> {
       .onChange(of: open.count < path.wrappedValue.count, initial: true) { _, isStale in
         if isStale { path.wrappedValue = open }
       }
+      // Rows picked while editing belong to the level on top; another level starts afresh.
+      .onChange(of: open) {
+        if let editing = behavior.activeEditing, !editing.selection.wrappedValue.isEmpty {
+          editing.selection.wrappedValue = []
+        }
+      }
+      // Picked rows that leave the level on top, deleted or moved elsewhere, leave the selection.
+      .onChange(of: tree.children(of: open.last)) { _, shown in
+        guard let editing = behavior.activeEditing else { return }
+        let kept = editing.selection.wrappedValue.intersection(shown)
+        if kept != editing.selection.wrappedValue { editing.selection.wrappedValue = kept }
+      }
       .onChange(of: selectedIDs, initial: true) { _, selected in
         revealAdded(to: selected)
       }

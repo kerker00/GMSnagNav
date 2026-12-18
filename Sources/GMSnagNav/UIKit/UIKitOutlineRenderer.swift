@@ -42,7 +42,8 @@
         with: self, layoutDirection: context.environment.layoutDirection,
         dynamicTypeSize: context.environment.dynamicTypeSize, locale: context.environment.locale)
       context.coordinator.refresh.update(
-        refreshAction: context.environment.refresh ?? inheritedRefresh)
+        refreshAction: context.environment.refresh ?? inheritedRefresh,
+        isEnabled: behavior.activeEditing == nil)
       return collectionView
     }
 
@@ -52,7 +53,8 @@
         dynamicTypeSize: context.environment.dynamicTypeSize, locale: context.environment.locale)
       // `refreshable(action:)` of the host, or of a drill-down level.
       context.coordinator.refresh.update(
-        refreshAction: context.environment.refresh ?? inheritedRefresh)
+        refreshAction: context.environment.refresh ?? inheritedRefresh,
+        isEnabled: behavior.activeEditing == nil)
     }
 
     static func dismantleUIView(
@@ -128,6 +130,8 @@
     func attach(to collectionView: UICollectionView) {
       self.collectionView = collectionView
       refresh.attach(to: collectionView)
+      collectionView.allowsSelectionDuringEditing = true
+      collectionView.allowsMultipleSelectionDuringEditing = true
       collectionView.delegate = self
       collectionView.dragDelegate = self
       collectionView.dropDelegate = self
@@ -214,6 +218,11 @@
       case .none, .single: collectionView.allowsMultipleSelection = false
       case .multiple: collectionView.allowsMultipleSelection = true
       }
+      let editing = renderer.behavior.activeEditing
+      if collectionView.isEditing != (editing != nil) {
+        // UIKit shows the selection circles; the selection is applied again below.
+        collectionView.isEditing = editing != nil
+      }
       // With a native menu — or none — UIKit shares the long press between dragging and the menu.
       // A SwiftUI menu lives in the hosted row, so the row starts drags itself, next to its menu;
       // the collection view's own drag would win the long press and hide that menu.
@@ -231,16 +240,23 @@
       synchronizeSpringLoading()
       refreshVisibleCells()
       let selected = selectedIDs(in: renderer.selection)
-      if selected != lastAppliedSelection, selected.count == 1 {
-        focusedItemID = selected.first
+      if let editing {
+        // The rows selected for editing replace the normal selection on screen; the normal
+        // selection returns when editing ends.
+        applySelection(editing.selection.wrappedValue)
+        pruneEditingSelection()
+      } else {
+        if selected != lastAppliedSelection, selected.count == 1 {
+          focusedItemID = selected.first
+        }
+        lastAppliedSelection = selected
+        applySelection(selected)
+        reveal.hostSelected(
+          selected, in: tree, expansion: renderer.$expansion,
+          reveals: renderer.behavior.revealsSelection
+            && renderer.behavior.navigation?.request.wrappedValue == nil)
+        scrollToRevealedElement()
       }
-      lastAppliedSelection = selected
-      applySelection(selected)
-      reveal.hostSelected(
-        selected, in: tree, expansion: renderer.$expansion,
-        reveals: renderer.behavior.revealsSelection
-          && renderer.behavior.navigation?.request.wrappedValue == nil)
-      scrollToRevealedElement()
       navigation.update(renderer.behavior.navigation) { [weak self] request in
         self?.navigate(request) ?? .outlineUnavailable
       }
@@ -453,6 +469,7 @@
       let canMoveDown = canReorder(id, direction: .down)
       let canIndent = canMoveHierarchy(id, direction: .indent)
       let canOutdent = canMoveHierarchy(id, direction: .outdent)
+      let isEditing = renderer.behavior.activeEditing != nil
       cell.contentConfiguration = UIHostingConfiguration {
         let content = OutlineRowView(
           row: row, indentation: renderer.appearance.indentation, isExpanded: row.isExpanded,
@@ -477,9 +494,11 @@
         )
         .environment(
           \.outlineRenameSession,
-          renderer.behavior.renameSession(for: id, in: tree) { [weak self] in
-            self?.takeFocusBack()
-          }
+          isEditing
+            ? nil
+            : renderer.behavior.renameSession(for: id, in: tree) { [weak self] in
+              self?.takeFocusBack()
+            }
         )
         .frame(minHeight: minimumContentHeight)
         .modifier(RowMenu(menu: menu.map { menu in { menu(menuIDs) } }))
@@ -512,8 +531,17 @@
       }
       .margins(.vertical, Self.rowVerticalMargin)
       cell.indentationLevel = 0
-      // A container opens its level; the indicator says so, like a navigation link.
-      cell.accessories = isLevel && node.children != nil ? [.disclosureIndicator()] : []
+      var accessories: [UICellAccessory] = []
+      if renderer.behavior.editing != nil, canSelectWhileEditing(id) {
+        // Shown and hidden by UIKit with the collection view's editing state.
+        accessories.append(.multiselect(displayed: .whenEditing))
+      }
+      if isLevel, node.children != nil {
+        // A container opens its level; the indicator says so, like a navigation link. While
+        // editing, a tap selects the container instead.
+        accessories.append(.disclosureIndicator(displayed: .whenNotEditing))
+      }
+      cell.accessories = accessories
     }
 
     /// Expands or collapses an item on the user's behalf.
@@ -583,6 +611,12 @@
     private func writeSelection() {
       guard !isApplyingUpdate, let renderer else { return }
       let ids = selectedItemIDs
+      if let editing = renderer.behavior.activeEditing {
+        // Only rows on screen can be selected for editing, so they make up the whole selection.
+        let selected = Set(ids)
+        if editing.selection.wrappedValue != selected { editing.selection.wrappedValue = selected }
+        return
+      }
       reveal.userSelected(Set(ids))
       switch renderer.selection {
       case .none:
@@ -615,6 +649,7 @@
 
     private func canSelect(_ id: ID) -> Bool {
       guard let renderer else { return false }
+      if renderer.behavior.activeEditing != nil { return canSelectWhileEditing(id) }
       if case .none = renderer.selection { return false }
       // In a level, a tap on a container opens it instead of selecting it.
       if renderer.level != nil {
@@ -622,6 +657,40 @@
         return renderer.behavior.canSelect(element)
       }
       return renderer.behavior.canSelect(id, in: tree)
+    }
+
+    /// Whether the user can pick `id` while editing; section headers of the tree never.
+    private func canSelectWhileEditing(_ id: ID) -> Bool {
+      guard let renderer, let editing = renderer.behavior.editing, let element = tree.element(id)
+      else { return false }
+      if renderer.level == nil, renderer.behavior.sectionTitle(of: id, in: tree) != nil {
+        return false
+      }
+      return editing.canSelect?(element) ?? true
+    }
+
+    /// The selection a drag of a selected row takes along: the rows picked while editing, or a
+    /// multiple selection.
+    private func multipleSelection(of renderer: Renderer) -> Set<ID>? {
+      if let editing = renderer.behavior.activeEditing { return editing.selection.wrappedValue }
+      if case .multiple(let binding) = renderer.selection { return binding.wrappedValue }
+      return nil
+    }
+
+    /// Removes rows from the editing selection that the tree no longer shows: gone, or hidden in
+    /// a collapsed container. Levels leave this to the drill-down stack, which knows the level on
+    /// top; the levels below it stay in place.
+    private func pruneEditingSelection() {
+      guard renderer?.level == nil, let editing = renderer?.behavior.activeEditing else { return }
+      let current = editing.selection.wrappedValue
+      guard !current.isEmpty else { return }
+      let shown = Set(displayedRows.map(\.id))
+      let kept = current.filter(shown.contains)
+      guard kept.count != current.count else { return }
+      // Not during SwiftUI's update of the view.
+      Task { @MainActor in
+        if editing.selection.wrappedValue == current { editing.selection.wrappedValue = kept }
+      }
     }
 
     /// Keyboard movement and UIKit focus must agree on which rows can be entered.
@@ -738,6 +807,7 @@
     }
 
     private func activate(_ id: ID) {
+      guard renderer?.behavior.activeEditing == nil else { return }
       renderer?.behavior.primaryAction?(activatedIDs(for: id))
     }
 
@@ -816,7 +886,10 @@
     func collectionView(
       _ collectionView: UICollectionView, selectionFollowsFocusForItemAt indexPath: IndexPath
     ) -> Bool {
-      guard let id = dataSource?.itemIdentifier(for: indexPath) else { return false }
+      // While editing, moving the focus must not change which rows are picked.
+      guard renderer?.behavior.activeEditing == nil,
+        let id = dataSource?.itemIdentifier(for: indexPath)
+      else { return false }
       return canSelect(id)
     }
 
@@ -887,12 +960,11 @@
       var ids =
         tree.element(id).map { renderer?.behavior.isDraggable($0) == true } == true
         ? [id] : []
-      if let renderer, case .multiple(let binding) = renderer.selection,
-        !ids.isEmpty, binding.wrappedValue.contains(id)
+      if let renderer, !ids.isEmpty, let group = multipleSelection(of: renderer),
+        group.contains(id)
       {
         ids = displayedRows.map(\.id).filter { row in
-          binding.wrappedValue.contains(row)
-            && tree.element(row).map(renderer.behavior.isDraggable) == true
+          group.contains(row) && tree.element(row).map(renderer.behavior.isDraggable) == true
         }
       }
       currentDragIDs = ids
@@ -1230,7 +1302,9 @@
     /// `id` alone. Selected elements that the data no longer contains are left out.
     func activatedIDs(for id: ID) -> Set<ID> {
       guard let renderer else { return [id] }
-      let selected = selectedIDs(in: renderer.selection)
+      let selected =
+        renderer.behavior.activeEditing?.selection.wrappedValue
+        ?? selectedIDs(in: renderer.selection)
       return selected.contains(id) ? selected.filter(tree.contains) : [id]
     }
 
@@ -1267,7 +1341,9 @@
         case .leading: renderer?.behavior.leadingSwipeActions
         case .trailing: renderer?.behavior.trailingSwipeActions
         }
-      guard let swipe, let id = dataSource?.itemIdentifier(for: indexPath) else { return nil }
+      guard let swipe, renderer?.behavior.activeEditing == nil,
+        let id = dataSource?.itemIdentifier(for: indexPath)
+      else { return nil }
       let actions = swipe.actions(id).compactMap(Self.contextualAction(for:))
       guard !actions.isEmpty else { return nil }
       let configuration = UISwipeActionsConfiguration(actions: actions)
@@ -1326,6 +1402,7 @@
       _ collectionView: UICollectionView, performPrimaryActionForItemAt indexPath: IndexPath
     ) {
       guard let primaryAction = renderer?.behavior.primaryAction,
+        renderer?.behavior.activeEditing == nil,
         let id = dataSource?.itemIdentifier(for: indexPath)
       else { return }
       primaryAction(activatedIDs(for: id))
@@ -1335,6 +1412,7 @@
       _ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath
     ) -> Bool {
       guard let id = dataSource?.itemIdentifier(for: indexPath) else { return false }
+      if renderer?.behavior.activeEditing != nil { return canSelectWhileEditing(id) }
       if let level = renderer?.level, tree.isExpandable(id) {
         // A tap on a container opens its level; the row only flashes its highlight.
         level.open(id)

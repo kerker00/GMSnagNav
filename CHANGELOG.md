@@ -20,8 +20,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to a `List`. A native refresh control spins until the action returns; pulls during a refresh
   start nothing new, and removing the outline cancels the action's task. Drill-down levels offer
   the outline's action, or their own. macOS ignores the action.
+- `outlineEditing(_:selection:canSelect:)`: an editing mode on iOS and iPadOS, like Select in the
+  Files app. Rows show selection circles, and taps pick rows, containers included, into a
+  selection of their own for the host's actions, such as Delete and Move. The normal selection
+  stays and returns when editing ends. Swipe actions, pull to refresh, renaming and the primary
+  action pause; context menus and drags act on the picked rows. Picked rows are always visible
+  rows: collapsing a container drops the rows below it, and in a drill-down only the level on
+  top keeps picked rows. macOS ignores the modifier.
 - Demo app: folders open as levels of their own on iPhone, each with a + menu for new items.
-  Pulling the list down simulates a reload and shows its time below the outline.
+  Pulling the list down simulates a reload and shows its time below the outline. Select picks
+  rows for Move and Delete in a bottom bar.
 
 ## [0.6.0] - 2026-12-04
 

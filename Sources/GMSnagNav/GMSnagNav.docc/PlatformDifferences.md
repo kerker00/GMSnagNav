@@ -86,6 +86,25 @@ Each pushed level has its own navigation title and toolbar, which you add in the
 with ``OutlineLevel``. The path binding names the open containers and survives a change of size
 class, for example when an iPad app moves into Slide Over.
 
+### Editing
+
+With ``SnagOutline/outlineEditing(_:selection:canSelect:)``, your app can put the outline into an
+editing mode on iOS and iPadOS, like Select in the Files app. Each row shows a selection circle,
+and taps pick rows into a selection of their own, for actions in your toolbar such as Delete and
+Move. The outline's normal selection stays as it is and returns to the screen when editing ends.
+
+| | Normal | Editing |
+|---|---|---|
+| Tap on a row | Selects it, or opens a level | Picks it, containers included |
+| Tap on a disclosure triangle | Expands or collapses | Expands or collapses |
+| Swipe actions, pull to refresh, renaming | Available | Paused |
+| Context menu and dragging | Act on the selection | Act on the picked rows |
+| Primary action | Runs | Paused |
+
+Picked rows are always rows the user can see: collapsing a container drops the rows below it,
+and with ``SnagOutline/outlineDrillDown(path:level:)`` only the level on top keeps picked rows.
+macOS has no editing mode; selecting several rows there works with Command and Shift.
+
 ### Pull to refresh
 
 Apply SwiftUI's `refreshable(action:)` to the outline, as to a `List`. On iOS and iPadOS, the

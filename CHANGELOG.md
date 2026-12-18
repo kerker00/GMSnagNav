@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
+iPhone navigation: one level at a time in a compact width, like the Files app, with pull to
+refresh and an editing mode for the host's actions on several rows. Regular widths and macOS keep
+the full tree; existing outlines that use none of the new modifiers are unchanged.
+
 ### Added
 
 - `outlineDrillDown(path:level:)` with `OutlineLevel`: in a compact width, such as on iPhone, the
@@ -334,7 +340,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/kerker00/GMSnagNav/compare/0.5.2...0.6.0
 [0.5.2]: https://github.com/kerker00/GMSnagNav/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/kerker00/GMSnagNav/compare/0.5.0...0.5.1

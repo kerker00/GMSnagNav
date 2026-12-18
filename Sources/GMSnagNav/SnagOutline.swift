@@ -277,6 +277,8 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var hierarchyKeyboardShortcuts = true
   var drop: OutlineDropHandler<Element.ID>?
   var duplicateIDs: ((Set<Element.ID>) -> Void)?
+  /// The host's `onOutlineDrag(_:)`.
+  var dragEvents: ((OutlineDragEvent<Element.ID>) -> Void)?
   var leadingSwipeActions: OutlineSwipeActions<Element.ID>?
   var trailingSwipeActions: OutlineSwipeActions<Element.ID>?
   var emptyContent: (() -> AnyView)?

@@ -63,6 +63,39 @@ extension SnagOutline {
     copy.behavior.actionTree = nil
     return copy
   }
+
+  /// Reports when the user starts and stops dragging rows of the outline.
+  ///
+  /// `handler` receives ``OutlineDragEvent/began(ids:)`` when a drag of rows starts, and
+  /// ``OutlineDragEvent/ended(ids:outcome:)`` exactly once when it ends, with what happened to it:
+  /// performed in the outline, rejected there, or not dropped. Use it to dim the dragged
+  /// elements, pause work that would change them, or update a status line.
+  ///
+  /// ```swift
+  /// .outlineDraggable()
+  /// .onOutlineDrag { event in
+  ///   switch event {
+  ///   case .began(let ids): library.markMoving(ids)
+  ///   case .ended(let ids, _): library.clearMoving(ids)
+  ///   }
+  /// }
+  /// ```
+  ///
+  /// A long press that only opens a row's context menu is no drag. Only drags of rows from this
+  /// outline are reported, also when they end over another view or another app; drags from
+  /// elsewhere over the outline are not. In a compact width with
+  /// ``outlineDrillDown(path:level:)``, a drag that passes through several levels is one drag.
+  /// When the outline goes away during a drag, the drag ends as
+  /// ``OutlineDragOutcome/notDropped``, reported just after the update that removed it.
+  ///
+  /// Apply this modifier directly to the `SnagOutline`, before any other view modifier.
+  ///
+  /// - Parameter handler: Receives the start and the end of every drag of rows.
+  public func onOutlineDrag(_ handler: @escaping (OutlineDragEvent<ID>) -> Void) -> Self {
+    var copy = self
+    copy.behavior.dragEvents = handler
+    return copy
+  }
 }
 
 /// The host's drop callbacks.

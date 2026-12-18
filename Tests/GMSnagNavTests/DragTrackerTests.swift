@@ -109,6 +109,65 @@ import Testing
     #expect(tracker.end()?.outcome == .rejected)
   }
 
+  /// Records what the tracker reports to the host.
+  final class Events {
+    var all: [OutlineDragEvent<String>] = []
+  }
+
+  private func recording() -> Events {
+    let events = Events()
+    tracker.report = { events.all.append($0) }
+    return events
+  }
+
+  @Test func reportsTheBeginAndTheEndOnce() {
+    let events = recording()
+    tracker.prepare(["a"])
+    #expect(events.all.isEmpty)
+    tracker.begin()
+    tracker.add(["c"])
+    tracker.recordDrop(performed: true, operation: .copy)
+    tracker.end()
+    tracker.end()
+    #expect(
+      events.all == [.began(ids: ["a"]), .ended(ids: ["a", "c"], outcome: .performed(.copy))])
+  }
+
+  @Test func reportsNothingForADragThatNeverBegan() {
+    let events = recording()
+    tracker.prepare(["a"])
+    tracker.prepare(["b"])
+    tracker.end()
+    #expect(events.all.isEmpty)
+  }
+
+  @Test func reportsTheEndOfAStaleDragBeforeTheNextBegins() {
+    let events = recording()
+    tracker.prepare(["a"])
+    tracker.begin()
+    tracker.prepare(["b"])
+    tracker.begin()
+    #expect(
+      events.all == [
+        .began(ids: ["a"]), .ended(ids: ["a"], outcome: .notDropped), .began(ids: ["b"]),
+      ])
+  }
+
+  @Test func reportsAnEndOutsideAnUpdateOnTheNextTurn() async {
+    let events = recording()
+    tracker.prepare(["a"])
+    tracker.begin()
+    #expect(tracker.endOutsideUpdate() == OutlineDragEnd(ids: ["a"], outcome: .notDropped))
+    #expect(events.all == [.began(ids: ["a"])])
+    #expect(tracker.endOutsideUpdate() == nil)
+    await tracker.reportsSettled()
+    #expect(events.all == [.began(ids: ["a"]), .ended(ids: ["a"], outcome: .notDropped)])
+    // The host still hears of later drags.
+    tracker.prepare(["b"])
+    tracker.begin()
+    #expect(events.all.last == .began(ids: ["b"]))
+  }
+
   @Test func reportsBeforeTheBeginAreIgnored() {
     tracker.prepare(["a"])
     tracker.recordDrop(performed: true, operation: .move)

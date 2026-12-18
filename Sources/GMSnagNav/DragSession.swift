@@ -1,14 +1,30 @@
 import Foundation
 
-/// What happened to a drag from the outline when it ended.
-enum OutlineDragOutcome: Hashable, Sendable {
-  /// The host performed the drop in this outline, moving or copying the elements.
+/// A moment in a drag of rows from the outline, reported by `onOutlineDrag(_:)`.
+public enum OutlineDragEvent<ID: Hashable & Sendable>: Hashable, Sendable {
+  /// The user started dragging rows.
+  ///
+  /// - Parameter ids: The dragged elements, in display order.
+  case began(ids: [ID])
+  /// The drag ended. Every ``began(ids:)`` is followed by exactly one `ended`.
+  ///
+  /// - Parameters:
+  ///   - ids: The dragged elements, the same as when the drag began plus rows the user added
+  ///     while dragging.
+  ///   - outcome: What happened to the drag.
+  case ended(ids: [ID], outcome: OutlineDragOutcome)
+}
+
+/// What happened to a drag of rows from the outline when it ended.
+public enum OutlineDragOutcome: Hashable, Sendable {
+  /// The drop was performed in the outline: `perform` of `onOutlineDrop(validate:perform:)`
+  /// returned `true` for this operation.
   case performed(OutlineDropOperation)
-  /// The drag was released over this outline where the drop was not allowed, or the host's
-  /// performer declined it.
+  /// The drag was released over the outline where the drop was not allowed, or `perform`
+  /// returned `false`.
   case rejected
-  /// The drag was released where nothing accepted it, or the user cancelled it. The platforms
-  /// report both the same way.
+  /// The drag was released where nothing accepted it, or the user cancelled it, for example with
+  /// the Escape key. Neither platform tells these apart.
   case notDropped
 }
 
@@ -36,6 +52,11 @@ final class OutlineDragTracker<ID: Hashable & Sendable> {
   }
 
   private var session: Session?
+
+  /// Receives the start and the end of every drag that begins; the host's `onOutlineDrag(_:)`.
+  var report: ((OutlineDragEvent<ID>) -> Void)?
+  /// A report of an end that waits for the next turn of the main actor; see `endOutsideUpdate()`.
+  private var pendingReport: Task<Void, Never>?
 
   /// The elements of the current drag, prepared or begun, in order; empty without one.
   var ids: [ID] { session?.ids ?? [] }
@@ -68,6 +89,7 @@ final class OutlineDragTracker<ID: Hashable & Sendable> {
     guard var session, !session.hasBegun, !session.ids.isEmpty else { return nil }
     session.hasBegun = true
     self.session = session
+    report?(.began(ids: session.ids))
     return session.ids
   }
 
@@ -102,7 +124,33 @@ final class OutlineDragTracker<ID: Hashable & Sendable> {
     guard session.hasBegun else { return nil }
     let outcome =
       session.dropResult ?? (session.forbiddingDestination != nil ? .rejected : .notDropped)
-    return OutlineDragEnd(ids: session.ids, outcome: outcome)
+    let ended = OutlineDragEnd(ids: session.ids, outcome: outcome)
+    report?(.ended(ids: ended.ids, outcome: ended.outcome))
+    return ended
+  }
+
+  /// Ends the current drag like `end()`, but reports it on the next turn of the main actor.
+  ///
+  /// For an outline that goes away during a drag: SwiftUI removes it while it updates the views,
+  /// when the host must not change its state.
+  @discardableResult func endOutsideUpdate() -> OutlineDragEnd<ID>? {
+    let report = self.report
+    self.report = nil
+    defer { self.report = report }
+    guard let ended = end() else { return nil }
+    if let report {
+      let previous = pendingReport
+      pendingReport = Task {
+        await previous?.value
+        report(.ended(ids: ended.ids, outcome: ended.outcome))
+      }
+    }
+    return ended
+  }
+
+  /// Finishes once a report waiting for the next turn of the main actor was delivered, for tests.
+  func reportsSettled() async {
+    await pendingReport?.value
   }
 }
 

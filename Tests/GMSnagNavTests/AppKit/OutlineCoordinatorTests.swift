@@ -39,6 +39,7 @@
       var navigationResults: [OutlineNavigationResult] = []
       var contextMenu: ((Set<String>) -> AnyView)?
       var contextMenuItems: (@MainActor (Set<String>) -> [OutlineMenuItem])?
+      var dragEvents: [OutlineDragEvent<String>] = []
     }
 
     let host = Host()
@@ -65,6 +66,7 @@
       behavior.hierarchyKeyboardShortcuts = host.hierarchyKeyboardShortcuts
       behavior.drop = host.drop
       behavior.duplicateIDs = { host.reportedDuplicates.append($0) }
+      behavior.dragEvents = { host.dragEvents.append($0) }
       behavior.typeSelectText = host.typeSelectText
       behavior.sectionTitle = host.sectionTitle
       behavior.revealsSelection = host.revealsSelection
@@ -1884,12 +1886,36 @@
       #expect(coordinator.endDrag()?.outcome == .notDropped)
     }
 
-    @Test func detachingEndsTheSession() {
+    @Test func detachingEndsTheSession() async {
       update()
       coordinator.dragBegan(with: ["c"])
       coordinator.detach()
       #expect(!coordinator.dragTracker.isActive)
       #expect(coordinator.endDrag() == nil)
+      // The host hears of the end after the update that detached the outline.
+      #expect(host.dragEvents == [.began(ids: ["c"])])
+      await coordinator.dragTracker.reportsSettled()
+      #expect(host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .notDropped)])
+    }
+
+    @Test func reportsTheStartAndTheEndOfADragToTheHost() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      #expect(coordinator.performDrop(of: ["a"], onto: nil, childIndex: 3))
+      coordinator.endDrag()
+      coordinator.endDrag()
+      #expect(
+        host.dragEvents == [.began(ids: ["a"]), .ended(ids: ["a"], outcome: .performed(.move))])
+    }
+
+    @Test func reportsNothingWithoutADragThatBegan() {
+      host.canDrag = { _ in true }
+      update()
+      _ = writer(for: "c")
+      coordinator.endDrag()
+      #expect(host.dragEvents.isEmpty)
     }
 
     @Test func treatsAnOptionLimitedMaskAsACopyRequest() {

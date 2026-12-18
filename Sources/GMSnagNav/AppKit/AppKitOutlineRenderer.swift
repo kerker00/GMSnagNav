@@ -182,6 +182,7 @@
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
       self.renderer = renderer
       self.locale = locale
+      dragTracker.report = renderer.behavior.dragEvents
       let oldTree = tree
       renderer.behavior.reportDuplicateIDs(in: renderer.tree, previous: oldTree)
       tree = renderer.tree
@@ -250,7 +251,11 @@
       hierarchyReveal.cancel()
       navigation.cancel()
       // A drag that began here ends with the outline; AppKit's later end then changes nothing.
-      endDrag()
+      // SwiftUI detaches during an update, so the host hears of the end just after it.
+      draggedIDsByToken.removeAll()
+      dropCache.removeAll()
+      endSpringLoading()
+      dragTracker.endOutsideUpdate()
       deferred.cancelAll()
       renderer = nil
       outlineView = nil

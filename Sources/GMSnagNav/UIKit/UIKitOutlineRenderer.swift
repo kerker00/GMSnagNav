@@ -176,6 +176,7 @@
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
       let oldTree = tree
       self.renderer = renderer
+      dragTracker.report = renderer.behavior.dragEvents
       self.layoutDirection = layoutDirection
       self.locale = locale
       (collectionView as? SnagCollectionView)?.handlesReorderShortcuts =
@@ -290,7 +291,8 @@
       navigation.cancel()
       endSpringLoading()
       // The levels of a drill-down stack share the drag, which goes on in the others.
-      if renderer?.dragContext == nil { ownDragContext.tracker.end() }
+      // SwiftUI detaches during an update, so the host hears of the end just after it.
+      if renderer?.dragContext == nil { ownDragContext.tracker.endOutsideUpdate() }
       deferred.cancelAll()
       renderer = nil
       collectionView = nil

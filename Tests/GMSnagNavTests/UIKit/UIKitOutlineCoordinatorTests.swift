@@ -29,6 +29,7 @@
       var canMoveHierarchy: ((TestItem) -> Bool)?
       var actionTree: (@MainActor () -> OutlineTree<TestItem>)?
       var hierarchyKeyboardShortcuts = true
+      var dragEvents: [OutlineDragEvent<String>] = []
     }
 
     let host = Host()
@@ -62,6 +63,7 @@
       behavior.canMoveHierarchy = host.canMoveHierarchy
       behavior.actionTree = host.actionTree
       behavior.hierarchyKeyboardShortcuts = host.hierarchyKeyboardShortcuts
+      behavior.dragEvents = { host.dragEvents.append($0) }
       let selection: OutlineSelection<String> =
         multipleSelection
         ? .multiple(Binding(get: { host.multiple }, set: { host.multiple = $0 }))
@@ -1198,7 +1200,7 @@
       #expect(coordinator.dragTracker.end()?.outcome == .notDropped)
     }
 
-    @Test func detachingEndsTheSession() {
+    @Test func detachingEndsTheSession() async {
       host.canDrag = { _ in true }
       update()
       startDrag(from: "c")
@@ -1206,6 +1208,33 @@
       coordinator.detach()
       #expect(!tracker.isActive)
       #expect(tracker.ids.isEmpty)
+      // The host hears of the end after the update that detached the outline.
+      #expect(host.dragEvents == [.began(ids: ["c"])])
+      await tracker.reportsSettled()
+      #expect(host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .notDropped)])
+    }
+
+    @Test func reportsTheStartAndTheEndOfADragToTheHost() {
+      host.canDrag = { _ in true }
+      host.drop = OutlineDropHandler(validate: { _ in .accept(.move) }, perform: { _, _ in true })
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      #expect(host.dragEvents.isEmpty)
+      coordinator.collectionView(collectionView, dropSessionDidEnter: OutlineTestDropSession())
+      #expect(coordinator.performDrop(of: ["c"], at: .insert(into: "a", at: 0)))
+      coordinator.collectionView(collectionView, dropSessionDidEnd: OutlineTestDropSession())
+      (coordinator as any UICollectionViewDragDelegate)
+        .collectionView?(collectionView, dragSessionDidEnd: OutlineTestDragSession())
+      #expect(
+        host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .performed(.move))])
+    }
+
+    @Test func reportsNothingForALongPressThatOnlyOpenedTheMenu() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      _ = coordinator.beginDrag(from: "a")
+      #expect(host.dragEvents.isEmpty)
     }
 
     @Test(arguments: [false, true])

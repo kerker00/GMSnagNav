@@ -15,6 +15,7 @@
       var performed: [OutlineDropProposal<String>] = []
       /// Coordinators hold their collection views weakly, like the hosting SwiftUI view does.
       var collectionViews: [UICollectionView] = []
+      var dragEvents: [OutlineDragEvent<String>] = []
     }
 
     let host = Host()
@@ -39,6 +40,7 @@
       let host = host
       var behavior = OutlineBehavior<TestItem>()
       behavior.canDrag = { _ in true }
+      behavior.dragEvents = { host.dragEvents.append($0) }
       behavior.drop = OutlineDropHandler(
         validate: { _ in .accept(.move) },
         perform: { proposal, _ in
@@ -115,6 +117,8 @@
       #expect(!dragContext.tracker.isActive)
       root.collectionView(rootView, dropSessionDidEnd: OutlineTestDropSession())
       #expect(dragContext.tracker.end() == nil)
+      #expect(
+        host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .performed(.move))])
     }
 
     @Test func detachingALevelKeepsTheDragGoing() {
@@ -124,7 +128,9 @@
       dragContext.tracker.begin()
       root.detach()
       #expect(pushed.currentDragIDs == ["c"])
+      #expect(host.dragEvents == [.began(ids: ["c"])])
       #expect(dragContext.tracker.end() == OutlineDragEnd(ids: ["c"], outcome: .notDropped))
+      #expect(host.dragEvents.count == 2)
     }
   }
 #endif

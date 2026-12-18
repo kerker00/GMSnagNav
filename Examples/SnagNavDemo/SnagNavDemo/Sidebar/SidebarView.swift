@@ -41,11 +41,15 @@ struct SidebarView: View {
   @AppStorage("largeRows") private var largeRows = false
   /// The item whose information the row's info button shows.
   @State private var infoItem: LibraryItem.ID?
+  /// When pull to refresh last finished, shown below the outline on iOS.
+  @State private var lastRefresh: Date?
   /// The folders open as levels of their own in a compact width, outermost first.
   @State private var drillDownPath: [LibraryItem.ID] = []
 
   var body: some View {
     outline
+      // iOS: pulling the list down, on every level, runs this; the spinner shows until it ends.
+      .refreshable { await refresh() }
       .modifier(DemoLayoutDirection())
       .alert(
         "Info", isPresented: Binding(get: { infoItem != nil }, set: { if !$0 { infoItem = nil } }),
@@ -118,7 +122,7 @@ struct SidebarView: View {
         .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar }
       #else
         .safeAreaInset(edge: .bottom) {
-          Text(versionText)
+          Text(footerText)
           .font(.footnote)
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity)
@@ -145,6 +149,18 @@ struct SidebarView: View {
   }
 
   private var versionText: String { "GMSnagNav \(GMSnagNav.version)" }
+
+  private var footerText: String {
+    guard let lastRefresh else { return versionText }
+    return "\(versionText) · Updated \(lastRefresh.formatted(date: .omitted, time: .shortened))"
+  }
+
+  /// Stands in for loading the library again, such as from a server.
+  private func refresh() async {
+    // A cancelled refresh, such as of a level the user left, loads nothing.
+    guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+    lastRefresh = .now
+  }
 
   /// Expanding, collapsing and the settings the demo offers for the outline.
   @ViewBuilder private var optionsMenuContent: some View {

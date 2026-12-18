@@ -87,16 +87,24 @@
     private var draggedIDsByToken: [String: ID] = [:]
     /// The host's answers for the current drag and snapshot.
     private var dropCache = DropResolutionCache<ID>()
+    /// Opens collapsed elements the pointer rests on during a drag.
+    private lazy var springLoader = OutlineSpringLoader<ID>(
+      hooks: .init(
+        toClose: { [unowned self] opened, parent in
+          self.tree.springLoadedToClose(opened, targetParent: parent)
+        },
+        canOpen: { [unowned self] id in !self.tree.children(of: id).isEmpty },
+        delay: { [unowned self] in self.springLoadingDelay },
+        candidate: { [unowned self] target in self.springLoadCandidate(for: target) },
+        show: { [unowned self] opened, closed in
+          self.showSpringLoading(opened: opened, closed: closed)
+        }
+      ))
     /// Collapsed elements opened temporarily by hovering over them during the current drag.
-    private var springLoaded: [ID] = []
-    /// The element the pointer rests on during a drag, and the pending task that opens it.
-    private var springLoadCandidate: ID?
-    private var springLoadTask: Task<Void, Never>?
-    private var springLoadTarget: OutlineDropTarget<ID>?
-    private var scheduledSpringDelay: Duration?
+    private var springLoaded: [ID] { springLoader.opened }
     /// Finishes once the pending spring-loading has opened its element or was cancelled, for tests.
     func springLoadingSettled() async {
-      await springLoadTask?.value
+      await springLoader.settled()
     }
     /// Where the system's spring-loading preferences are read from; replaced in tests.
     var systemDefaults = UserDefaults.standard
@@ -583,71 +591,35 @@
     }
 
     private func synchronizeSpringLoading() {
-      guard let target = springLoadTarget else { return }
-      updateSpringLoading(
-        hovering: target.parent.map(box(for:)),
-        childIndex: target.childIndex ?? NSOutlineViewDropOnItemIndex)
+      springLoader.resync()
     }
 
     /// Opens collapsed elements the pointer rests on and closes the ones it has left.
     func updateSpringLoading(hovering item: Any?, childIndex: Int) {
-      let target = target(item: item, childIndex: childIndex)
-      springLoadTarget = target
-      guard let delay = springLoadingDelay else {
-        endSpringLoading()
-        springLoadTarget = target
-        return
-      }
-      for id in tree.springLoadedToClose(springLoaded, targetParent: target.parent) {
-        springLoaded.removeAll { $0 == id }
-        if renderer?.expansion.contains(id) != true { setSpringLoaded(id, expanded: false) }
-      }
-
-      var candidate: ID?
-      if childIndex == NSOutlineViewDropOnItemIndex, let id = id(of: item),
-        !tree.children(of: id).isEmpty, outlineView?.isItemExpanded(box(for: id)) == false
-      {
-        candidate = id
-      }
-      guard
-        candidate != springLoadCandidate
-          || (candidate != nil && scheduledSpringDelay != delay)
-      else { return }
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = candidate
-      scheduledSpringDelay = nil
-      guard let candidate else { return }
-      scheduledSpringDelay = delay
-      springLoadTask = Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        guard !Task.isCancelled, let self, self.springLoadCandidate == candidate else { return }
-        self.springLoadTask = nil
-        self.springLoadCandidate = nil
-        self.scheduledSpringDelay = nil
-        guard self.springLoadingDelay == delay else {
-          self.synchronizeSpringLoading()
-          return
-        }
-        guard !self.tree.children(of: candidate).isEmpty else { return }
-        self.springLoaded.append(candidate)
-        self.setSpringLoaded(candidate, expanded: true)
-      }
+      springLoader.hover(target(item: item, childIndex: childIndex))
     }
 
     /// Closes what spring-loading opened, unless the host expanded it in the meantime — for
     /// example to reveal the elements just dropped into it.
     func endSpringLoading() {
-      springLoadTarget = nil
-      scheduledSpringDelay = nil
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = nil
+      springLoader.end()
+    }
+
+    /// The collapsed element that dropping onto `target` would open.
+    private func springLoadCandidate(for target: OutlineDropTarget<ID>) -> ID? {
+      guard target.childIndex == nil, let id = target.parent, !tree.children(of: id).isEmpty,
+        outlineView?.isItemExpanded(box(for: id)) == false
+      else { return nil }
+      return id
+    }
+
+    private func showSpringLoading(opened: [ID], closed: [ID]) {
       let expansion = renderer?.expansion ?? []
-      let toClose = tree.springLoadedToClose(springLoaded, targetParent: nil)
-      springLoaded.removeAll()
-      for id in toClose where !expansion.contains(id) {
+      for id in closed where !expansion.contains(id) {
         setSpringLoaded(id, expanded: false)
+      }
+      for id in opened {
+        setSpringLoaded(id, expanded: true)
       }
     }
 

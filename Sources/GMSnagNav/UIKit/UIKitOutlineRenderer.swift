@@ -1139,16 +1139,28 @@
 
     // MARK: Spring-loading
 
+    /// Opens collapsed elements the finger rests on during a drag.
+    private lazy var springLoader = OutlineSpringLoader<ID>(
+      hooks: .init(
+        toClose: { [unowned self] opened, parent in
+          self.tree.springLoadedToClose(opened, targetParent: parent)
+        },
+        canOpen: { [unowned self] id in !self.tree.children(of: id).isEmpty },
+        delay: { [unowned self] in self.springLoadingDelay },
+        candidate: { [unowned self] target in self.springLoadCandidate(for: target) },
+        openElsewhere: { [unowned self] id in
+          guard let level = self.renderer?.level else { return false }
+          // The drag continues in the pushed level, which shares this drag's context.
+          level.open(id)
+          return true
+        },
+        show: { [unowned self] _, _ in self.applySpringLoadedExpansion() }
+      ))
     /// Collapsed elements opened temporarily by resting on them during the current drag.
-    private(set) var springLoaded: [ID] = []
-    /// The element the finger rests on, and the pending task that opens it.
-    private var springLoadCandidate: ID?
-    private var springLoadTask: Task<Void, Never>?
-    private var springLoadTarget: OutlineDropTarget<ID>?
-    private var scheduledSpringDelay: Duration?
+    var springLoaded: [ID] { springLoader.opened }
     /// Finishes once the pending spring-loading has opened its element or was cancelled, for tests.
     func springLoadingSettled() async {
-      await springLoadTask?.value
+      await springLoader.settled()
     }
     /// Replaces the spring-loading delay, for tests.
     var springLoadingDelayOverride: Duration?
@@ -1159,76 +1171,28 @@
     }
 
     private func synchronizeSpringLoading() {
-      if let target = springLoadTarget { updateSpringLoading(for: target) }
+      springLoader.resync()
     }
 
     /// Opens collapsed elements the finger rests on and closes the ones it has left.
     func updateSpringLoading(for target: OutlineDropTarget<ID>) {
-      springLoadTarget = target
-      guard let delay = springLoadingDelay else {
-        endSpringLoading()
-        springLoadTarget = target
-        return
-      }
-      let toClose = tree.springLoadedToClose(springLoaded, targetParent: target.parent)
-      if !toClose.isEmpty {
-        springLoaded.removeAll { toClose.contains($0) }
-        applySpringLoadedExpansion()
-      }
+      springLoader.hover(target)
+    }
 
-      var candidate: ID?
-      if target.childIndex == nil, let id = target.parent, !tree.children(of: id).isEmpty,
+    /// The collapsed element that dropping onto `target` would open; in a level, only the
+    /// containers it lists, which open as a level of their own.
+    private func springLoadCandidate(for target: OutlineDropTarget<ID>) -> ID? {
+      guard target.childIndex == nil, let id = target.parent, !tree.children(of: id).isEmpty,
         !displayedExpansion.contains(id)
-      {
-        // In a level, only the containers it lists open, as a level of their own.
-        if let level = renderer?.level {
-          if tree.parent(of: id) == level.container { candidate = id }
-        } else {
-          candidate = id
-        }
-      }
-      guard
-        candidate != springLoadCandidate
-          || (candidate != nil && scheduledSpringDelay != delay)
-      else { return }
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = candidate
-      scheduledSpringDelay = nil
-      guard let candidate else { return }
-      scheduledSpringDelay = delay
-      springLoadTask = Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        guard !Task.isCancelled, let self, self.springLoadCandidate == candidate else { return }
-        self.springLoadTask = nil
-        self.springLoadCandidate = nil
-        self.scheduledSpringDelay = nil
-        guard self.springLoadingDelay == delay else {
-          self.synchronizeSpringLoading()
-          return
-        }
-        guard !self.tree.children(of: candidate).isEmpty else { return }
-        if let level = self.renderer?.level {
-          // The drag continues in the pushed level, which shares this drag's context.
-          level.open(candidate)
-          return
-        }
-        self.springLoaded.append(candidate)
-        self.applySpringLoadedExpansion()
-      }
+      else { return nil }
+      if let level = renderer?.level, tree.parent(of: id) != level.container { return nil }
+      return id
     }
 
     /// Closes what spring-loading opened, unless the host expanded it in the meantime — for
     /// example to reveal the elements just dropped into it.
     func endSpringLoading() {
-      springLoadTarget = nil
-      scheduledSpringDelay = nil
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = nil
-      guard !springLoaded.isEmpty else { return }
-      springLoaded.removeAll()
-      applySpringLoadedExpansion()
+      springLoader.end()
     }
 
     /// Shows the current expansion; the row frames recorded for the drag are captured anew.

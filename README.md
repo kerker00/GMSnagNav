@@ -309,13 +309,15 @@ between milestones as integration and measurements reveal needs.
 | **0.7.0** | Released | iPhone navigation: one level at a time in a compact width, like the Files app, with a title and toolbar per level; an iOS editing mode that picks several rows for host actions such as Delete and Move, driven by the host's editing state; pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload; and dragging rows into deeper levels. |
 | **0.8.0** | Released | Content keys for row heights: on macOS, content-sized rows are measured again only when what their content depends on changes, instead of on every update of the surrounding view. |
 | **0.9.0** | Released | Drag sessions and summary previews: `onOutlineDrag(_:)` reports the start and exactly one end of every drag with its outcome, and `outlineDragPreview(_:)` shows one image for a whole drag, with the platform's row images as fallback. |
-| **0.10.0** | Next planned | Transfers between views and apps, including incoming and outgoing host-defined payloads. |
-| **0.11.x** | Planned | Large-tree benchmarks and measured optimizations, integration hardening, documentation and API review. Evaluate host-owned asynchronous loading after the benchmarks. |
+| **0.10.0** | Next planned | Proven host integration and measurements: two host apps move their outlines to the current release, with checks of rapid model changes, failed performers, undo and deleted selections in real use; benchmarks with 1,000, 10,000 and 50,000 elements, and optimizations only where they show a need; VoiceOver, large text and keyboard workflows verified on devices. |
+| **0.11.x** | Planned | API review for 1.0: documented callback isolation and reentrancy, caching and invalidation, failure results, tested size limits, host examples for atomic moves, undo and error reporting, a support matrix and migration guidance. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
+| **After 1.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads, as an additive release. Host-owned asynchronous loading, if the benchmarks show a need. |
 
 The [review register](Review.md) records the fixes shipped in 0.5.1 and the remaining
-architecture, accessibility and integration work for these milestones. Work on 0.10 starts
-with the transfer contract (ARCH-004) before accepting payloads from other views or apps.
+architecture, accessibility and integration work for these milestones. 1.0 rests on evidence
+from real apps and measurements rather than on more features, so transfers between views and
+apps (ARCH-004) follow after 1.0, as an addition that does not change the existing API.
 
 Before 1.0, measure trees with 1,000, 10,000 and 50,000 elements, both mostly collapsed and
 fully expanded. Publish the tested limits rather than promising a tree size without evidence.

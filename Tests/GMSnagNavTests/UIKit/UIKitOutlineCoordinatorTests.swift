@@ -1077,6 +1077,31 @@
       #expect(host.expansion.isEmpty)
     }
 
+    @Test func detachingCancelsAPendingOpen() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      coordinator.updateSpringLoading(for: .onto("a"))
+      coordinator.detach()
+      await coordinator.springLoadingSettled()
+      #expect(coordinator.springLoaded.isEmpty)
+      #expect(!coordinator.displayedExpansion.contains("a"))
+      #expect(host.expansion.isEmpty)
+    }
+
+    // Pins the gap recorded under ARCH-002 in docs/design/drag-session-lifecycle.md: the outline
+    // learns only when a drop session ends, not when the drag it started ends. 0.9.0 fixes it.
+    @Test func endingTheDragItStartedForgetsTheDraggedElements() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      #expect(coordinator.currentDragIDs == ["c"])
+      (coordinator as any UICollectionViewDragDelegate)
+        .collectionView?(collectionView, dragSessionDidEnd: OutlineTestDragSession())
+      withKnownIssue("The outline does not observe the end of its own drag (ARCH-002)") {
+        #expect(coordinator.currentDragIDs.isEmpty)
+      }
+    }
+
     @Test(arguments: [false, true])
     func exitingDropTargetRestoresExpansionAndAllowsReentry(keepOpen: Bool) async {
       coordinator.springLoadingDelayOverride = .milliseconds(10)

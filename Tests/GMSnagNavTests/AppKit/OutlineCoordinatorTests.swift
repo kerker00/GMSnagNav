@@ -1485,6 +1485,48 @@
       #expect(!isExpanded("a"))
     }
 
+    @Test func detachingCancelsAPendingOpen() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      coordinator.updateSpringLoading(hovering: item("a"), childIndex: -1)
+      coordinator.detach()
+      await coordinator.springLoadingSettled()
+      #expect(!isExpanded("a"))
+      #expect(host.expansion.isEmpty)
+    }
+
+    /// Tells the outline that the drag left it, as AppKit does when the pointer moves away.
+    private func leaveOutline() {
+      (outlineView as any NSDraggingDestination).draggingExited?(nil)
+    }
+
+    // Pins the gap recorded as D7 in docs/design/drag-session-lifecycle.md; 0.9.0 fixes it.
+    @Test func leavingTheOutlineCancelsAPendingOpen() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      coordinator.updateSpringLoading(hovering: item("a"), childIndex: -1)
+      leaveOutline()
+      await coordinator.springLoadingSettled()
+      withKnownIssue("A pending spring-loading open still fires after the drag left (D7)") {
+        #expect(!isExpanded("a"))
+      }
+      #expect(host.expansion.isEmpty)
+    }
+
+    // Pins the gap recorded as D7 in docs/design/drag-session-lifecycle.md; 0.9.0 fixes it.
+    @Test func leavingTheOutlineClosesSpringLoadedElements() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      await hover(onto: "a")
+      await hover(onto: "a2")
+      leaveOutline()
+      withKnownIssue("Spring-loaded elements stay open after the drag left (D7)") {
+        #expect(!isExpanded("a"))
+        #expect(!isExpanded("a2"))
+      }
+      #expect(host.expansion.isEmpty)
+    }
+
     @Test func keepsStateWhenDataChanges() {
       host.expansion = ["a"]
       host.single = "a1"

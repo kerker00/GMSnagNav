@@ -22,4 +22,16 @@
     }
   }
 
+  @MainActor
+  final class OutlineTestDragSession: NSObject, UIDragSession {
+    var items: [UIDragItem] = []
+    var localContext: Any?
+    var allowsMoveOperation = true
+    var isRestrictedToDraggingApplication = true
+
+    func location(in view: UIView) -> CGPoint { .zero }
+    func hasItemsConforming(toTypeIdentifiers typeIdentifiers: [String]) -> Bool { true }
+    func canLoadObjects(ofClass aClass: any NSItemProviderReading.Type) -> Bool { false }
+  }
+
 #endif

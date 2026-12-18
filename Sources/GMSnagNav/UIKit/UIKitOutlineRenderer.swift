@@ -176,6 +176,7 @@
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
       let oldTree = tree
       self.renderer = renderer
+      dragTracker.report = renderer.behavior.dragEvents
       self.layoutDirection = layoutDirection
       self.locale = locale
       (collectionView as? SnagCollectionView)?.handlesReorderShortcuts =
@@ -273,10 +274,14 @@
     private let reveal = OutlineSelectionReveal<ID>()
     private let navigation = OutlineNavigationDriver<ID>()
     private let hierarchyReveal = OutlineHierarchyReveal<ID>()
+    /// The focus return after renaming and the pruning of the editing selection.
+    private let deferred = OutlineDeferredEffects<OutlineDeferredEffect>()
 
     func selectionRevealSettled() async { await reveal.settled() }
     func navigationSettled() async { await navigation.settled() }
     func hierarchySettled() async { await hierarchyReveal.settled() }
+    /// Finishes once every pending deferred effect has run or was cancelled, for tests.
+    func deferredEffectsSettled() async { await deferred.settled() }
 
     func detach() {
       refresh.cancel()
@@ -285,6 +290,10 @@
       hierarchyReveal.cancel()
       navigation.cancel()
       endSpringLoading()
+      // The levels of a drill-down stack share the drag, which goes on in the others.
+      // SwiftUI detaches during an update, so the host hears of the end just after it.
+      if renderer?.dragContext == nil { ownDragContext.tracker.endOutsideUpdate() }
+      deferred.cancelAll()
       renderer = nil
       collectionView = nil
     }
@@ -458,6 +467,9 @@
       // The row draws its own leading chevron and indentation: UIKit places its outline
       // disclosure on the trailing edge of sidebar lists and does not indent hosted content.
       let canDrag = rowsDragThemselves && renderer.behavior.isDraggable(element)
+      // SwiftUI takes a row's drag preview with the row, before any drag; without one, the row's
+      // own image stays.
+      let dragSummary = canDrag ? self.dragSummary(from: id) : nil
       // A native menu is shown by the collection view; only a SwiftUI menu lives in the row.
       let menu = renderer.behavior.contextMenuItems == nil ? renderer.behavior.contextMenu : nil
       let menuIDs = activatedIDs(for: id)
@@ -504,7 +516,11 @@
         )
         .frame(minHeight: minimumContentHeight)
         .modifier(RowMenu(menu: menu.map { menu in { menu(menuIDs) } }))
-        .modifier(RowDrag(begin: canDrag ? { [weak self] in self?.beginDrag(from: id) } : nil))
+        .modifier(
+          RowDrag(
+            begin: canDrag ? { [weak self] in self?.beginDrag(from: id) } : nil,
+            preview: dragSummary)
+        )
         .background {
           if case .onto(id) = indicator {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -639,7 +655,7 @@
     // MARK: Keyboard focus
 
     private func takeFocusBack() {
-      Task { @MainActor [weak self] in
+      deferred.schedule(.focusReturn) { [weak self] in
         // This is an explicit commit with Return, so take the focus even if SwiftUI has not yet
         // removed the text field. Ordinary row selection must leave an active text field alone.
         guard let self, let id = self.keyboardItemID,
@@ -690,7 +706,7 @@
       let kept = current.filter(shown.contains)
       guard kept.count != current.count else { return }
       // Not during SwiftUI's update of the view.
-      Task { @MainActor in
+      deferred.schedule(.editingPrune) {
         if editing.selection.wrappedValue == current { editing.selection.wrappedValue = kept }
       }
     }
@@ -920,11 +936,10 @@
     /// The private type that marks rows dragged from this outline; see `OutlineDragContext`.
     private var draggedRowType: String { dragContext.rowType }
 
-    /// The elements of the drag that is in progress, recorded when it begins.
-    private(set) var currentDragIDs: [ID] {
-      get { dragContext.ids }
-      set { dragContext.ids = newValue }
-    }
+    /// The elements of the drag that is in progress, recorded when it is prepared.
+    var currentDragIDs: [ID] { dragTracker.ids }
+    /// The drag from this outline, shared with the other levels of a drill-down stack.
+    var dragTracker: OutlineDragTracker<ID> { dragContext.tracker }
 
     /// This outline's own drag context, unless the levels of a drill-down stack share one.
     private let ownDragContext = OutlineDragContext<ID>()
@@ -959,18 +974,68 @@
     /// the menu and moving the finger lifts the row out of it — like the Files app. A row that
     /// belongs to a multiple selection drags the whole selection.
     func beginDrag(from id: ID) -> NSItemProvider {
-      var ids =
-        tree.element(id).map { renderer?.behavior.isDraggable($0) == true } == true
-        ? [id] : []
-      if let renderer, !ids.isEmpty, let group = multipleSelection(of: renderer),
-        group.contains(id)
-      {
-        ids = displayedRows.map(\.id).filter { row in
-          group.contains(row) && tree.element(row).map(renderer.behavior.isDraggable) == true
-        }
-      }
-      currentDragIDs = ids
+      // Not a start yet: SwiftUI asks for the provider also when a long press only shows the menu.
+      dragTracker.prepare(dragIDs(from: id))
       return dragItemProvider()
+    }
+
+    /// The elements a drag from the row of `id` carries: the row, or the draggable rows of the
+    /// multiple selection it belongs to, in display order.
+    private func dragIDs(from id: ID) -> [ID] {
+      guard let renderer, let element = tree.element(id), renderer.behavior.isDraggable(element)
+      else { return [] }
+      guard let group = multipleSelection(of: renderer), group.contains(id) else { return [id] }
+      return displayedRows.map(\.id).filter { row in
+        group.contains(row) && tree.element(row).map(renderer.behavior.isDraggable) == true
+      }
+    }
+
+    /// The host's summary of a drag from the row of `id`, for rows that drag through SwiftUI.
+    ///
+    /// Built with the row, which is shown anew whenever the selection changes, so it shows what
+    /// a drag from the row would carry.
+    func dragSummary(from id: ID) -> AnyView? {
+      let ids = dragIDs(from: id)
+      guard !ids.isEmpty else { return nil }
+      return renderer?.behavior.dragPreview?(ids)
+    }
+
+    /// A drag preview with the host's summary of the current drag; `nil` without one, which keeps
+    /// UIKit's image of the row.
+    func dragSummaryPreview() -> (() -> UIDragPreview?)? {
+      let ids = currentDragIDs
+      guard !ids.isEmpty, let collectionView, let preview = renderer?.behavior.dragPreview?(ids)
+      else { return nil }
+      let traitCollection = collectionView.traitCollection
+      let traits = OutlineDragPreviewImage.Traits(
+        scale: traitCollection.displayScale,
+        colorScheme: traitCollection.userInterfaceStyle == .dark ? .dark : .light,
+        locale: locale, layoutDirection: layoutDirection,
+        dynamicTypeSize: dynamicTypeSizeOverride
+          ?? DynamicTypeSize(traitCollection.preferredContentSizeCategory))
+      return {
+        guard let image = OutlineDragPreviewImage.render(preview, traits: traits) else {
+          return nil
+        }
+        let view = UIImageView(
+          image: UIImage(cgImage: image, scale: traits.scale, orientation: .up))
+        return UIDragPreview(view: view, parameters: Self.transparentPreviewParameters())
+      }
+    }
+
+    /// Shows a preview as drawn, without a background or a shadow of its bounds.
+    private static func transparentPreviewParameters() -> UIDragPreviewParameters {
+      let parameters = UIDragPreviewParameters()
+      parameters.backgroundColor = .clear
+      parameters.shadowPath = UIBezierPath()
+      return parameters
+    }
+
+    /// A preview that shows nothing, for rows added to a drag the summary already counts.
+    private static func emptyDragPreview() -> UIDragPreview {
+      UIDragPreview(
+        view: UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1)),
+        parameters: transparentPreviewParameters())
     }
 
     /// An item provider marked with this outline's private type.
@@ -991,7 +1056,10 @@
       at indexPath: IndexPath
     ) -> [UIDragItem] {
       guard let id = draggableID(at: indexPath) else { return [] }
-      return [UIDragItem(itemProvider: beginDrag(from: id))]
+      let item = UIDragItem(itemProvider: beginDrag(from: id))
+      // The lift shows the row; once the finger moves, the drag turns into the summary.
+      if let summary = dragSummaryPreview() { item.previewProvider = summary }
+      return [item]
     }
 
     func collectionView(
@@ -999,8 +1067,27 @@
       at indexPath: IndexPath, point: CGPoint
     ) -> [UIDragItem] {
       guard let id = draggableID(at: indexPath), !currentDragIDs.contains(id) else { return [] }
-      currentDragIDs.append(id)
-      return [UIDragItem(itemProvider: dragItemProvider())]
+      dragTracker.add([id])
+      let item = UIDragItem(itemProvider: dragItemProvider())
+      // The summary on the first item counts the added row; the row adds no image of its own.
+      if let summary = dragSummaryPreview() {
+        item.previewProvider = { Self.emptyDragPreview() }
+        session.items.first?.previewProvider = summary
+      }
+      return [item]
+    }
+
+    func collectionView(
+      _ collectionView: UICollectionView, dragSessionWillBegin session: UIDragSession
+    ) {
+      dragTracker.begin()
+    }
+
+    func collectionView(
+      _ collectionView: UICollectionView, dragSessionDidEnd session: UIDragSession
+    ) {
+      endHover()
+      dragTracker.end()
     }
 
     private func draggableID(at indexPath: IndexPath) -> ID? {
@@ -1013,10 +1100,13 @@
 
     /// The elements of this outline being dragged in `session`, in order.
     private func draggedIDs(in session: UIDropSession) -> [ID] {
-      guard session.localDragSession != nil,
-        session.hasItemsConforming(toTypeIdentifiers: [draggedRowType])
-      else { return [] }
-      return currentDragIDs
+      isOwn(session) ? currentDragIDs : []
+    }
+
+    /// Whether `session` drops rows dragged from this outline, rather than content from elsewhere.
+    private func isOwn(_ session: UIDropSession) -> Bool {
+      session.localDragSession != nil
+        && session.hasItemsConforming(toTypeIdentifiers: [draggedRowType])
     }
 
     /// Where a drop lands: *onto* a row while the finger rests on its middle half, otherwise
@@ -1055,6 +1145,7 @@
     ) -> UICollectionViewDropProposal {
       pendingTarget = nil
       guard renderer?.behavior.drop != nil else {
+        dragTracker.recordProposal(allowed: false, at: ObjectIdentifier(self))
         return UICollectionViewDropProposal(operation: .forbidden)
       }
       let location = session.location(in: collectionView)
@@ -1064,7 +1155,7 @@
       let target = dropTarget(over: hit.row, verticalFraction: hit.fraction, in: rows)
       updateSpringLoading(for: target)
 
-      guard let resolved = resolveDrop(of: draggedIDs(in: session), at: target) else {
+      guard let resolved = proposeDrop(of: draggedIDs(in: session), at: target) else {
         dropIndicator = nil
         return UICollectionViewDropProposal(operation: .forbidden)
       }
@@ -1100,55 +1191,89 @@
       }
     }
 
+    /// Resolves the drop of `ids` at the position under the finger and records for the session
+    /// whether the drop is allowed there.
+    func proposeDrop(
+      of ids: [ID], at target: OutlineDropTarget<ID>
+    ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
+      let resolved = resolveDrop(of: ids, at: target)
+      dragTracker.recordProposal(allowed: resolved != nil, at: ObjectIdentifier(self))
+      return resolved
+    }
+
     /// Lets the host perform a drop and returns whether it did.
     ///
     /// The drop is resolved again, because the host's data may have changed since the finger last
     /// moved; a proposal from before that change could carry outdated positions.
     func performDrop(of ids: [ID], at target: OutlineDropTarget<ID>) -> Bool {
       guard let drop = renderer?.behavior.drop, let resolved = resolveDrop(of: ids, at: target)
-      else { return false }
-      return drop.perform(resolved.proposal, resolved.operation)
+      else {
+        dragTracker.recordDrop(performed: false, operation: .move)
+        return false
+      }
+      let performed = drop.perform(resolved.proposal, resolved.operation)
+      dragTracker.recordDrop(performed: performed, operation: resolved.operation)
+      return performed
     }
 
     func collectionView(
       _ collectionView: UICollectionView, dropSessionDidEnter session: UIDropSession
     ) {
       dragRowFrames = nil
+      // Rows that drag through SwiftUI report no drag session; their drag begins where it first
+      // enters a list.
+      if isOwn(session) { dragTracker.begin() }
     }
 
     func collectionView(
       _ collectionView: UICollectionView, dropSessionDidExit session: UIDropSession
     ) {
-      pendingTarget = nil
-      dragRowFrames = nil
-      dropIndicator = nil
-      dropCache.removeAll()
-      endSpringLoading()
+      endHover()
+      dragTracker.recordExit(from: ObjectIdentifier(self))
     }
 
     func collectionView(
       _ collectionView: UICollectionView, dropSessionDidEnd session: UIDropSession
     ) {
+      endHover()
+      // Every level the drag entered reports the end; the session ends with the first.
+      if isOwn(session) { dragTracker.end() }
+    }
+
+    /// Clears what hovering over this list created: the pending target, the recorded row frames,
+    /// the drop feedback, the host's cached answers and spring-loaded elements.
+    private func endHover() {
       pendingTarget = nil
       dragRowFrames = nil
       dropIndicator = nil
-      currentDragIDs = []
       dropCache.removeAll()
       endSpringLoading()
     }
 
     // MARK: Spring-loading
 
+    /// Opens collapsed elements the finger rests on during a drag.
+    private lazy var springLoader = OutlineSpringLoader<ID>(
+      hooks: .init(
+        toClose: { [unowned self] opened, parent in
+          self.tree.springLoadedToClose(opened, targetParent: parent)
+        },
+        canOpen: { [unowned self] id in !self.tree.children(of: id).isEmpty },
+        delay: { [unowned self] in self.springLoadingDelay },
+        candidate: { [unowned self] target in self.springLoadCandidate(for: target) },
+        openElsewhere: { [unowned self] id in
+          guard let level = self.renderer?.level else { return false }
+          // The drag continues in the pushed level, which shares this drag's context.
+          level.open(id)
+          return true
+        },
+        show: { [unowned self] _, _ in self.applySpringLoadedExpansion() }
+      ))
     /// Collapsed elements opened temporarily by resting on them during the current drag.
-    private(set) var springLoaded: [ID] = []
-    /// The element the finger rests on, and the pending task that opens it.
-    private var springLoadCandidate: ID?
-    private var springLoadTask: Task<Void, Never>?
-    private var springLoadTarget: OutlineDropTarget<ID>?
-    private var scheduledSpringDelay: Duration?
+    var springLoaded: [ID] { springLoader.opened }
     /// Finishes once the pending spring-loading has opened its element or was cancelled, for tests.
     func springLoadingSettled() async {
-      await springLoadTask?.value
+      await springLoader.settled()
     }
     /// Replaces the spring-loading delay, for tests.
     var springLoadingDelayOverride: Duration?
@@ -1159,76 +1284,28 @@
     }
 
     private func synchronizeSpringLoading() {
-      if let target = springLoadTarget { updateSpringLoading(for: target) }
+      springLoader.resync()
     }
 
     /// Opens collapsed elements the finger rests on and closes the ones it has left.
     func updateSpringLoading(for target: OutlineDropTarget<ID>) {
-      springLoadTarget = target
-      guard let delay = springLoadingDelay else {
-        endSpringLoading()
-        springLoadTarget = target
-        return
-      }
-      let toClose = tree.springLoadedToClose(springLoaded, targetParent: target.parent)
-      if !toClose.isEmpty {
-        springLoaded.removeAll { toClose.contains($0) }
-        applySpringLoadedExpansion()
-      }
+      springLoader.hover(target)
+    }
 
-      var candidate: ID?
-      if target.childIndex == nil, let id = target.parent, !tree.children(of: id).isEmpty,
+    /// The collapsed element that dropping onto `target` would open; in a level, only the
+    /// containers it lists, which open as a level of their own.
+    private func springLoadCandidate(for target: OutlineDropTarget<ID>) -> ID? {
+      guard target.childIndex == nil, let id = target.parent, !tree.children(of: id).isEmpty,
         !displayedExpansion.contains(id)
-      {
-        // In a level, only the containers it lists open, as a level of their own.
-        if let level = renderer?.level {
-          if tree.parent(of: id) == level.container { candidate = id }
-        } else {
-          candidate = id
-        }
-      }
-      guard
-        candidate != springLoadCandidate
-          || (candidate != nil && scheduledSpringDelay != delay)
-      else { return }
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = candidate
-      scheduledSpringDelay = nil
-      guard let candidate else { return }
-      scheduledSpringDelay = delay
-      springLoadTask = Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        guard !Task.isCancelled, let self, self.springLoadCandidate == candidate else { return }
-        self.springLoadTask = nil
-        self.springLoadCandidate = nil
-        self.scheduledSpringDelay = nil
-        guard self.springLoadingDelay == delay else {
-          self.synchronizeSpringLoading()
-          return
-        }
-        guard !self.tree.children(of: candidate).isEmpty else { return }
-        if let level = self.renderer?.level {
-          // The drag continues in the pushed level, which shares this drag's context.
-          level.open(candidate)
-          return
-        }
-        self.springLoaded.append(candidate)
-        self.applySpringLoadedExpansion()
-      }
+      else { return nil }
+      if let level = renderer?.level, tree.parent(of: id) != level.container { return nil }
+      return id
     }
 
     /// Closes what spring-loading opened, unless the host expanded it in the meantime — for
     /// example to reveal the elements just dropped into it.
     func endSpringLoading() {
-      springLoadTarget = nil
-      scheduledSpringDelay = nil
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = nil
-      guard !springLoaded.isEmpty else { return }
-      springLoaded.removeAll()
-      applySpringLoadedExpansion()
+      springLoader.end()
     }
 
     /// Shows the current expansion; the row frames recorded for the drag are captured anew.
@@ -1455,9 +1532,17 @@
   /// Lets a hosted row be dragged; the drag starts from the same view as the row's context menu.
   private struct RowDrag: ViewModifier {
     let begin: (() -> NSItemProvider?)?
+    /// The host's summary of a drag from the row; `nil` keeps the row's own image.
+    let preview: AnyView?
 
     func body(content: Content) -> some View {
-      if let begin {
+      if let begin, let preview {
+        content.wholeRowShape().onDrag {
+          begin() ?? NSItemProvider()
+        } preview: {
+          preview
+        }
+      } else if let begin {
         content.wholeRowShape().onDrag { begin() ?? NSItemProvider() }
       } else {
         content

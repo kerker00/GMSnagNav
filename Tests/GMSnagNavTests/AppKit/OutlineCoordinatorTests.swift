@@ -39,6 +39,8 @@
       var navigationResults: [OutlineNavigationResult] = []
       var contextMenu: ((Set<String>) -> AnyView)?
       var contextMenuItems: (@MainActor (Set<String>) -> [OutlineMenuItem])?
+      var dragEvents: [OutlineDragEvent<String>] = []
+      var dragPreview: (([String]) -> AnyView?)?
     }
 
     let host = Host()
@@ -65,6 +67,8 @@
       behavior.hierarchyKeyboardShortcuts = host.hierarchyKeyboardShortcuts
       behavior.drop = host.drop
       behavior.duplicateIDs = { host.reportedDuplicates.append($0) }
+      behavior.dragEvents = { host.dragEvents.append($0) }
+      behavior.dragPreview = host.dragPreview
       behavior.typeSelectText = host.typeSelectText
       behavior.sectionTitle = host.sectionTitle
       behavior.revealsSelection = host.revealsSelection
@@ -1485,6 +1489,58 @@
       #expect(!isExpanded("a"))
     }
 
+    @Test func detachingCancelsAPendingOpen() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      coordinator.updateSpringLoading(hovering: item("a"), childIndex: -1)
+      coordinator.detach()
+      await coordinator.springLoadingSettled()
+      #expect(!isExpanded("a"))
+      #expect(host.expansion.isEmpty)
+    }
+
+    /// Tells the outline that the drag left it, as AppKit does when the pointer moves away.
+    private func leaveOutline() {
+      outlineView.draggingExited(nil)
+    }
+
+    @Test func leavingTheOutlineCancelsAPendingOpen() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      coordinator.updateSpringLoading(hovering: item("a"), childIndex: -1)
+      leaveOutline()
+      await coordinator.springLoadingSettled()
+      #expect(!isExpanded("a"))
+      #expect(host.expansion.isEmpty)
+    }
+
+    @Test func leavingTheOutlineClosesSpringLoadedElementsAndAllowsReentry() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      host.canDrag = { _ in true }
+      update()
+      let dragged = writer(for: "c") as? NSPasteboardItem
+      await hover(onto: "a")
+      await hover(onto: "a2")
+      leaveOutline()
+      #expect(!isExpanded("a"))
+      #expect(!isExpanded("a2"))
+      #expect(host.expansion.isEmpty)
+      // The drag goes on: its elements are still known, and hovering opens folders again.
+      #expect(dragged.map { coordinator.draggedIDs(in: [$0]) } == ["c"])
+      await hover(onto: "a")
+      #expect(isExpanded("a"))
+    }
+
+    @Test func leavingTheOutlineKeepsWhatTheHostExpanded() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      await hover(onto: "a")
+      host.expansion.insert("a")
+      leaveOutline()
+      #expect(isExpanded("a"))
+      #expect(host.expansion == ["a"])
+    }
+
     @Test func keepsStateWhenDataChanges() {
       host.expansion = ["a"]
       host.single = "a1"
@@ -1739,6 +1795,17 @@
       #expect(activated == ["a"])
     }
 
+    @Test func detachingCancelsAPendingToggle() async {
+      host.isSelectable = { $0.children == nil }
+      host.primaryAction = { _ in }
+      update()
+      coordinator.doubleClickDelayOverride = .milliseconds(10)
+      coordinator.handleClick(onRow: 0, at: nil)
+      coordinator.detach()
+      await coordinator.deferredEffectsSettled()
+      #expect(host.expansion.isEmpty)
+    }
+
     @Test func forwardsClicksFromTheClickTarget() {
       let target = OutlineClickTarget()
       var clicks: [String] = []
@@ -1760,6 +1827,117 @@
       #expect(coordinator.draggedIDs(in: [writer]) == ["c"])
       coordinator.endDrag()
       #expect(coordinator.draggedIDs(in: [writer]).isEmpty)
+    }
+
+    // MARK: Drag session
+
+    @Test func endsADragThatBeganOnceAsNotDropped() {
+      update()
+      coordinator.dragBegan(with: ["c"])
+      #expect(coordinator.dragTracker.isActive)
+      #expect(coordinator.endDrag() == OutlineDragEnd(ids: ["c"], outcome: .notDropped))
+      #expect(coordinator.endDrag() == nil)
+    }
+
+    @Test func reportsNoSessionForADragThatNeverBegan() {
+      update()
+      coordinator.dragBegan(with: [])
+      #expect(!coordinator.dragTracker.isActive)
+      #expect(coordinator.endDrag() == nil)
+    }
+
+    @Test func reportsAPerformedDropWithItsOperation() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.performDrop(of: ["a"], onto: nil, childIndex: 3))
+      #expect(coordinator.endDrag()?.outcome == .performed(.move))
+    }
+
+    @Test func reportsADropTheHostDeclinedToPerformAsRejected() {
+      host.drop = OutlineDropHandler(validate: { _ in .accept(.copy) }, perform: { _, _ in false })
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(!coordinator.performDrop(of: ["a"], onto: nil, childIndex: 3, copying: true))
+      #expect(coordinator.endDrag()?.outcome == .rejected)
+    }
+
+    @Test func reportsAReleaseWhereTheOutlineForbidsTheDropAsRejected() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      #expect(coordinator.endDrag()?.outcome == .rejected)
+    }
+
+    @Test func forgetsAForbiddenPlaceWhenTheDragMovesOn() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      #expect(coordinator.validateDrop(of: ["a"], onto: nil, childIndex: 3) == .move)
+      #expect(coordinator.endDrag()?.outcome == .notDropped)
+    }
+
+    @Test func forgetsAForbiddenPlaceWhenTheDragLeavesTheOutline() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      leaveOutline()
+      #expect(coordinator.endDrag()?.outcome == .notDropped)
+    }
+
+    @Test func detachingEndsTheSession() async {
+      update()
+      coordinator.dragBegan(with: ["c"])
+      coordinator.detach()
+      #expect(!coordinator.dragTracker.isActive)
+      #expect(coordinator.endDrag() == nil)
+      // The host hears of the end after the update that detached the outline.
+      #expect(host.dragEvents == [.began(ids: ["c"])])
+      await coordinator.dragTracker.reportsSettled()
+      #expect(host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .notDropped)])
+    }
+
+    @Test func reportsTheStartAndTheEndOfADragToTheHost() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      #expect(coordinator.performDrop(of: ["a"], onto: nil, childIndex: 3))
+      coordinator.endDrag()
+      coordinator.endDrag()
+      #expect(
+        host.dragEvents == [.began(ids: ["a"]), .ended(ids: ["a"], outcome: .performed(.move))])
+    }
+
+    @Test func drawsTheHostsSummaryOfADrag() throws {
+      var asked: [[String]] = []
+      host.dragPreview = { ids in
+        asked.append(ids)
+        return AnyView(Text("\(ids.count) Items").frame(width: 120, height: 30))
+      }
+      update()
+      let image = try #require(coordinator.dragSummaryImage(for: ["a", "c"]))
+      #expect(image.size == NSSize(width: 120, height: 30))
+      #expect(asked == [["a", "c"]])
+    }
+
+    @Test func keepsTheRowImagesWithoutASummary() {
+      update()
+      #expect(coordinator.dragSummaryImage(for: ["a"]) == nil)
+      host.dragPreview = { _ in nil }
+      update()
+      #expect(coordinator.dragSummaryImage(for: ["a"]) == nil)
+    }
+
+    @Test func reportsNothingWithoutADragThatBegan() {
+      host.canDrag = { _ in true }
+      update()
+      _ = writer(for: "c")
+      coordinator.endDrag()
+      #expect(host.dragEvents.isEmpty)
     }
 
     @Test func treatsAnOptionLimitedMaskAsACopyRequest() {

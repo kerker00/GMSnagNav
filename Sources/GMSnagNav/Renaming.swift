@@ -78,6 +78,72 @@ final class OutlineRenameOwnership<ID: Hashable> {
   }
 }
 
+/// Owns a rename that starts over: Return on a row whose editor got stuck clears the host's
+/// renaming target, and the element is named again once an update has shown the row without its
+/// text field.
+///
+/// The restart is checked when an update schedules it and again when it runs, since the host may
+/// change selection, data or policy in between. A newer request, `cancel()` or the owner going
+/// away drops it.
+@MainActor
+final class OutlineRenameRestart<ID: Hashable & Sendable> {
+  private struct Request {
+    let id: ID
+    let token = UUID()
+  }
+
+  private var pending: Request?
+  private var task: Task<Void, Never>?
+
+  /// The element waiting to be renamed again.
+  var pendingID: ID? { pending?.id }
+
+  deinit { task?.cancel() }
+
+  /// Finishes once a scheduled restart has run or was cancelled, for tests.
+  func settled() async { await task?.value }
+
+  /// Restarts renaming `id` after the next update, replacing an earlier request.
+  func request(_ id: ID) {
+    cancel()
+    pending = Request(id: id)
+  }
+
+  func cancel() {
+    pending = nil
+    task?.cancel()
+    task = nil
+  }
+
+  /// Called after each update: schedules the pending restart, or drops it if it can no longer
+  /// happen. The restart runs after the update, because SwiftUI would not notice a change made
+  /// while it updates.
+  ///
+  /// - Parameters:
+  ///   - canRestart: Whether the element can be renamed again now.
+  ///   - restart: Names the element again.
+  func update(
+    canRestart: @escaping @MainActor (ID) -> Bool, restart: @escaping @MainActor (ID) -> Void
+  ) {
+    guard let request = pending else { return }
+    guard canRestart(request.id) else {
+      cancel()
+      return
+    }
+    guard task == nil else { return }
+    task = Task { @MainActor [weak self] in
+      guard !Task.isCancelled, let self, self.pending?.token == request.token else { return }
+      guard canRestart(request.id) else {
+        self.cancel()
+        return
+      }
+      self.pending = nil
+      self.task = nil
+      restart(request.id)
+    }
+  }
+}
+
 extension OutlineBehavior {
   /// The rename session for a row, or `nil` unless that row is being renamed.
   ///

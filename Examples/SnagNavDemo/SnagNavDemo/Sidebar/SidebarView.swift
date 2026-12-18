@@ -15,6 +15,11 @@ import SwiftUI
 struct SidebarView: View {
   @Environment(Library.self) private var library
   @Binding var selection: LibraryItem.ID?
+  /// Every selected item while multiple selection is on; `selection` holds it when there is one.
+  @Binding var selectedIDs: Set<LibraryItem.ID>
+  /// Whether the user can select several items, from the demo's settings; never on iPhone, where
+  /// a tap opens the row.
+  let allowsMultipleSelection: Bool
   @Binding var navigationRequest: OutlineNavigationRequest<LibraryItem.ID>?
   @State private var pendingNavigation: OutlineNavigationRequest<LibraryItem.ID>?
   @Binding var expansion: Set<LibraryItem.ID>
@@ -39,6 +44,10 @@ struct SidebarView: View {
   @AppStorage("showsBadges") private var showsBadges = true
   @AppStorage("showsDetails") private var showsDetails = false
   @AppStorage("largeRows") private var largeRows = false
+  @AppStorage("multipleSelection") private var multipleSelection = false
+  @AppStorage("summaryDragPreview") private var summaryDragPreview = true
+  /// The latest drag of rows, shown at the bottom of the sidebar.
+  @State private var dragEvent: OutlineDragEvent<LibraryItem.ID>?
   /// The item whose information the row's info button shows.
   @State private var infoItem: LibraryItem.ID?
   /// When pull to refresh last finished, shown below the outline on iOS.
@@ -55,6 +64,18 @@ struct SidebarView: View {
       // iOS: pulling the list down, on every level, runs this; the spinner shows until it ends.
       .refreshable { await refresh() }
       .modifier(DemoLayoutDirection())
+      // The app changes the single selection, for example to select a new item: the multiple
+      // selection follows.
+      .onChange(of: selection) { _, selected in
+        if let selected {
+          if selectedIDs != [selected] { selectedIDs = [selected] }
+        } else if selectedIDs.count == 1 {
+          selectedIDs = []
+        }
+      }
+      .onChange(of: allowsMultipleSelection) { _, allows in
+        if !allows, selectedIDs.count > 1 { selectedIDs = [] }
+      }
       .alert(
         "Info", isPresented: Binding(get: { infoItem != nil }, set: { if !$0 { infoItem = nil } }),
         presenting: infoItem
@@ -126,11 +147,18 @@ struct SidebarView: View {
         Text("A real app would open the document here.")
       }
       .deleteConfirmation(pending: $pendingDeletion, delete: delete)
+      // The end of a drag stays visible for a moment, then the bar shows the version again.
+      .task(id: dragEvent) {
+        guard case .ended = dragEvent, (try? await Task.sleep(for: .seconds(3))) != nil else {
+          return
+        }
+        dragEvent = nil
+      }
       #if os(macOS)
         .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar }
       #else
         .safeAreaInset(edge: .bottom) {
-          Text(footerText)
+          Text(dragStatus ?? footerText)
           .font(.footnote)
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity)
@@ -145,7 +173,7 @@ struct SidebarView: View {
   /// The sidebar's actions for the menu bar.
   private var actions: SidebarActions {
     var delete: (() -> Void)?
-    if selection != nil {
+    if !deletableIDs.isEmpty {
       delete = { deleteSelection() }
     }
     return SidebarActions(
@@ -157,6 +185,28 @@ struct SidebarView: View {
   }
 
   private var versionText: String { "GMSnagNav \(GMSnagNav.version)" }
+
+  /// What the latest drag of rows did, while the bar shows it.
+  private var dragStatus: String? {
+    switch dragEvent {
+    case nil:
+      nil
+    case .began(let ids):
+      "Dragging \(Self.count(ids))"
+    case .ended(let ids, .performed(.move)):
+      "Moved \(Self.count(ids))"
+    case .ended(let ids, .performed(.copy)):
+      "Copied \(Self.count(ids))"
+    case .ended(_, .rejected):
+      "Drop Rejected"
+    case .ended(_, .notDropped):
+      "Not Dropped"
+    }
+  }
+
+  private static func count(_ ids: [LibraryItem.ID]) -> String {
+    ids.count == 1 ? "1 Item" : "\(ids.count) Items"
+  }
 
   private var footerText: String {
     guard let lastRefresh else { return versionText }
@@ -210,6 +260,8 @@ struct SidebarView: View {
     Toggle("Show Badges", isOn: $showsBadges)
     Toggle("Show Details", isOn: $showsDetails)
     Toggle("Pin Leading Rows", isOn: $library.pinsLeadingRows)
+    Toggle("Multiple Selection", isOn: $multipleSelection)
+    Toggle("Summary Drag Preview", isOn: $summaryDragPreview)
     Divider()
     Picker("Style", selection: $style) {
       ForEach(DemoOutlineStyle.allCases) { Text($0.title).tag($0) }
@@ -250,12 +302,12 @@ struct SidebarView: View {
             Image(systemName: "minus")
               .frame(width: 31, height: 18)
           }
-          .disabled(selection == nil)
-          .help("Delete the selected item")
+          .disabled(deletableIDs.isEmpty)
+          .help("Delete the selected items")
           .accessibilityLabel("Delete")
 
           Spacer()
-          Text(versionText)
+          Text(dragStatus ?? versionText)
             .font(.caption)
             .foregroundStyle(.secondary)
           Spacer()
@@ -314,110 +366,127 @@ struct SidebarView: View {
     private static let detailRowHeight: CGFloat = 56
   #endif
 
+  private func row(_ item: LibraryItem) -> some View {
+    OutlineLabel(
+      item.name, subtitle: subtitle(for: item),
+      systemImage: library.isPinned(item.id) ? "pin.fill" : item.systemImage
+    )
+    .accessibilityIdentifier("sidebar-row-\(item.name)")
+  }
+
   private var outline: some View {
     let matches = isSearching ? matchingIDs : nil
-    let outline = SnagOutline(
-      library.roots.filter { matches?.contains($0.id) ?? true },
-      children: { item in item.children?.filter { matches?.contains($0.id) ?? true } },
-      selection: $selection,
-      expansion: isSearching ? $searchExpansion : $expansion
-    ) { item in
-      OutlineLabel(
-        item.name, subtitle: subtitle(for: item),
-        systemImage: library.isPinned(item.id) ? "pin.fill" : item.systemImage
-      )
-      .accessibilityIdentifier("sidebar-row-\(item.name)")
+    let roots = library.roots.filter { matches?.contains($0.id) ?? true }
+    let children: (LibraryItem) -> [LibraryItem]? = { item in
+      item.children?.filter { matches?.contains($0.id) ?? true }
     }
-    // iPhone: one folder at a time, like the Files app; each folder gets its own title and +.
-    .outlineDrillDown(path: $drillDownPath) { level in
-      level
-        .navigationTitle(level.element.name)
-        .overlay {
-          if level.isEmpty {
-            ContentUnavailableView(
-              "Empty Folder", systemImage: "folder",
-              description: Text("Use + to add a folder or document."))
+    let expansion = isSearching ? $searchExpansion : $expansion
+    // The same outline either way; only the kind of selection differs.
+    let base =
+      allowsMultipleSelection
+      ? SnagOutline(
+        roots, children: children, selection: multipleSelectionBinding, expansion: expansion,
+        rowContent: row)
+      : SnagOutline(
+        roots, children: children, selection: $selection, expansion: expansion, rowContent: row)
+    let outline =
+      base
+      // iPhone: one folder at a time, like the Files app; each folder gets its own title and +.
+      .outlineDrillDown(path: $drillDownPath) { level in
+        level
+          .navigationTitle(level.element.name)
+          .overlay {
+            if level.isEmpty {
+              ContentUnavailableView(
+                "Empty Folder", systemImage: "folder",
+                description: Text("Use + to add a folder or document."))
+            }
           }
-        }
-        .toolbar {
-          #if os(iOS)
-            ToolbarItem { selectButton }
-          #endif
-          if !isEditing {
-            ToolbarItem {
-              Menu {
-                Button("New Folder", systemImage: "folder.badge.plus") {
-                  add(.folder("New Folder"), near: level.element.id)
+          .toolbar {
+            #if os(iOS)
+              ToolbarItem { selectButton }
+            #endif
+            if !isEditing {
+              ToolbarItem {
+                Menu {
+                  Button("New Folder", systemImage: "folder.badge.plus") {
+                    add(.folder("New Folder"), near: level.element.id)
+                  }
+                  Button("New Document", systemImage: "doc.badge.plus") {
+                    add(.document("New Document"), near: level.element.id)
+                  }
+                } label: {
+                  Label("Add", systemImage: "plus")
                 }
-                Button("New Document", systemImage: "doc.badge.plus") {
-                  add(.document("New Document"), near: level.element.id)
-                }
-              } label: {
-                Label("Add", systemImage: "plus")
               }
             }
           }
+          #if os(iOS)
+            .toolbar { editingBar }
+            // While picking rows, Done ends editing; the way back returns with it.
+            .navigationBarBackButtonHidden(isEditing)
+          #endif
+      }
+      // iOS: Select shows a circle in each row; tapping rows picks them for Move and Delete.
+      .outlineEditing(isEditing, selection: $picked)
+      .outlineBadge { showsBadges ? badge(for: $0, matches: matches) : nil }
+      // "Show Details": documents show their folder below the name and an info button, in rows
+      // as tall as their content. On macOS, the key spares measuring rows whose name and folder
+      // did not change.
+      .outlineRowSizing(contentKey: { item in [item.name, subtitle(for: item)] }) { item in
+        subtitle(for: item) == nil ? .native : .content(minimumHeight: Self.detailRowHeight)
+      }
+      .outlineRowAccessory { item in
+        if showsDetails, item.kind == .document {
+          Button("Show Info for \(item.name)", systemImage: "info.circle") { infoItem = item.id }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("sidebar-info-\(item.name)")
         }
-        #if os(iOS)
-          .toolbar { editingBar }
-          // While picking rows, Done ends editing; the way back returns with it.
-          .navigationBarBackButtonHidden(isEditing)
-        #endif
-    }
-    // iOS: Select shows a circle in each row; tapping rows picks them for Move and Delete.
-    .outlineEditing(isEditing, selection: $picked)
-    .outlineBadge { showsBadges ? badge(for: $0, matches: matches) : nil }
-    // "Show Details": documents show their folder below the name and an info button, in rows
-    // as tall as their content. On macOS, the key spares measuring rows whose name and folder
-    // did not change.
-    .outlineRowSizing(contentKey: { item in [item.name, subtitle(for: item)] }) { item in
-      subtitle(for: item) == nil ? .native : .content(minimumHeight: Self.detailRowHeight)
-    }
-    .outlineRowAccessory { item in
-      if showsDetails, item.kind == .document {
-        Button("Show Info for \(item.name)", systemImage: "info.circle") { infoItem = item.id }
-          .labelStyle(.iconOnly)
-          .buttonStyle(.borderless)
-          .accessibilityIdentifier("sidebar-info-\(item.name)")
       }
-    }
-    .outlineNavigation($pendingNavigation) { _, result in
-      if result == .elementNotFound {
-        onError(LibraryNavigationError.itemNotFound)
+      .outlineNavigation($pendingNavigation) { _, result in
+        if result == .elementNotFound {
+          onError(LibraryNavigationError.itemNotFound)
+        }
       }
-    }
-    .outlineSelectable { item in foldersSelectable || !item.isFolder }
-    // Top-level sections, like "Favorites" in the Finder; the outline draws their headers.
-    .outlineSections { item in item.isSection ? item.name : nil }
-    // Renaming in the row: from the context menu, and on macOS with Return, as in the Finder.
-    // Sections are never selected, so this is their only way to be renamed.
-    .outlineRenaming($renamingID) { id, name in library.rename(id, to: name) }
-    // macOS: typing letters selects the next matching row, as in the Finder.
-    .outlineTypeSelect { item in item.name }
-    // UI tests of dragging turn the menu off: on iOS, the menu shares the long press with
-    // dragging, and synthesized touches cannot tell the two apart reliably.
-    .outlineContextMenuItems { ids in Self.showsContextMenus ? menuItems(for: ids) : [] }
-    // iOS only: swiping a row to the left deletes it, like in Mail.
-    .outlineSwipeActions { id in
-      [.action("Delete", systemImage: "trash", role: .destructive) { requestDelete([id]) }]
-    }
-    .outlineStyle(style.outlineStyle)
-    .outlineIndentation(indentationStep.width)
-    .outlineDraggable { _ in !isSearching }
-    .outlineReorderable { _ in !isSearching }
-    .outlineHierarchyMovable { _ in !isSearching }
-    .outlinePinned { library.isPinned($0.id) }
-    .onOutlineDrop(outlineActions)
-    // Lets drops onto the root level and the empty-space menu through, unlike a plain overlay.
-    .outlineEmptyContent { [isSearching, searchText] in
-      if isSearching {
-        ContentUnavailableView.search(text: searchText)
-      } else {
-        ContentUnavailableView(
-          "No Items", systemImage: "folder",
-          description: Text("Use + to add a folder or document."))
+      .outlineSelectable { item in foldersSelectable || !item.isFolder }
+      // Top-level sections, like "Favorites" in the Finder; the outline draws their headers.
+      .outlineSections { item in item.isSection ? item.name : nil }
+      // Renaming in the row: from the context menu, and on macOS with Return, as in the Finder.
+      // Sections are never selected, so this is their only way to be renamed.
+      .outlineRenaming($renamingID) { id, name in library.rename(id, to: name) }
+      // macOS: typing letters selects the next matching row, as in the Finder.
+      .outlineTypeSelect { item in item.name }
+      // UI tests of dragging turn the menu off: on iOS, the menu shares the long press with
+      // dragging, and synthesized touches cannot tell the two apart reliably.
+      .outlineContextMenuItems { ids in Self.showsContextMenus ? menuItems(for: ids) : [] }
+      // iOS only: swiping a row to the left deletes it, like in Mail.
+      .outlineSwipeActions { id in
+        [.action("Delete", systemImage: "trash", role: .destructive) { requestDelete([id]) }]
       }
-    }
+      .outlineStyle(style.outlineStyle)
+      .outlineIndentation(indentationStep.width)
+      .outlineDraggable { _ in !isSearching }
+      // One image for the whole drag, such as "3 Items", instead of an image of every row.
+      .outlineDragPreview { ids in
+        summaryDragPreview ? DragSummary(items: ids.compactMap(library.item)) : nil
+      }
+      // The bar at the bottom shows what the latest drag did.
+      .onOutlineDrag { event in dragEvent = event }
+      .outlineReorderable { _ in !isSearching }
+      .outlineHierarchyMovable { _ in !isSearching }
+      .outlinePinned { library.isPinned($0.id) }
+      .onOutlineDrop(outlineActions)
+      // Lets drops onto the root level and the empty-space menu through, unlike a plain overlay.
+      .outlineEmptyContent { [isSearching, searchText] in
+        if isSearching {
+          ContentUnavailableView.search(text: searchText)
+        } else {
+          ContentUnavailableView(
+            "No Items", systemImage: "folder",
+            description: Text("Use + to add a folder or document."))
+        }
+      }
 
     #if os(macOS)
       // On iOS a tap selects and navigates; also opening documents on every tap would get in
@@ -559,12 +628,30 @@ struct SidebarView: View {
     for id in ids {
       library.delete(id)
       if selection == id { selection = nil }
+      selectedIDs.remove(id)
     }
   }
 
+  /// What Delete removes: every selected item, or the single selection.
+  private var deletableIDs: [LibraryItem.ID] {
+    if selectedIDs.count > 1 { return Array(selectedIDs) }
+    return selection.map { [$0] } ?? []
+  }
+
   private func deleteSelection() {
-    guard let selection else { return }
-    requestDelete([selection])
+    guard !deletableIDs.isEmpty else { return }
+    requestDelete(deletableIDs)
+  }
+
+  /// The outline's multiple selection, kept in step with the single `selection` the detail and
+  /// the iPhone navigation follow: it holds the item when exactly one is selected.
+  private var multipleSelectionBinding: Binding<Set<LibraryItem.ID>> {
+    Binding(
+      get: { selectedIDs },
+      set: { ids in
+        selectedIDs = ids
+        selection = ids.count == 1 ? ids.first : nil
+      })
   }
 
   /// Adds the item into `id` if it is a folder and next to it otherwise, or at the root level for

@@ -29,6 +29,8 @@
       var canMoveHierarchy: ((TestItem) -> Bool)?
       var actionTree: (@MainActor () -> OutlineTree<TestItem>)?
       var hierarchyKeyboardShortcuts = true
+      var dragEvents: [OutlineDragEvent<String>] = []
+      var dragPreview: (([String]) -> AnyView?)?
     }
 
     let host = Host()
@@ -62,6 +64,8 @@
       behavior.canMoveHierarchy = host.canMoveHierarchy
       behavior.actionTree = host.actionTree
       behavior.hierarchyKeyboardShortcuts = host.hierarchyKeyboardShortcuts
+      behavior.dragEvents = { host.dragEvents.append($0) }
+      behavior.dragPreview = host.dragPreview
       let selection: OutlineSelection<String> =
         multipleSelection
         ? .multiple(Binding(get: { host.multiple }, set: { host.multiple = $0 }))
@@ -1075,6 +1079,208 @@
       #expect(coordinator.springLoaded.isEmpty)
       #expect(!coordinator.displayedExpansion.contains("a"))
       #expect(host.expansion.isEmpty)
+    }
+
+    @Test func detachingCancelsAPendingOpen() async {
+      coordinator.springLoadingDelayOverride = .milliseconds(10)
+      update()
+      coordinator.updateSpringLoading(for: .onto("a"))
+      coordinator.detach()
+      await coordinator.springLoadingSettled()
+      #expect(coordinator.springLoaded.isEmpty)
+      #expect(!coordinator.displayedExpansion.contains("a"))
+      #expect(host.expansion.isEmpty)
+    }
+
+    @Test func endingTheDragItStartedForgetsTheDraggedElements() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      #expect(coordinator.currentDragIDs == ["c"])
+      (coordinator as any UICollectionViewDragDelegate)
+        .collectionView?(collectionView, dragSessionDidEnd: OutlineTestDragSession())
+      #expect(coordinator.currentDragIDs.isEmpty)
+    }
+
+    // MARK: Drag session
+
+    /// Starts a drag of `id` the way rows that drag through SwiftUI do: the row hands out its
+    /// provider, then the drag enters the list.
+    private func startDrag(from id: String, session: OutlineTestDropSession = .init()) {
+      _ = coordinator.beginDrag(from: id)
+      coordinator.collectionView(collectionView, dropSessionDidEnter: session)
+    }
+
+    @Test func preparingADragDoesNotBeginIt() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      #expect(!coordinator.dragTracker.isActive)
+      #expect(coordinator.dragTracker.end() == nil)
+    }
+
+    @Test func beginsWhenTheDragFirstEntersTheList() {
+      host.canDrag = { _ in true }
+      update()
+      startDrag(from: "c")
+      #expect(coordinator.dragTracker.isActive)
+      coordinator.collectionView(collectionView, dropSessionDidEnter: OutlineTestDropSession())
+      #expect(coordinator.dragTracker.end() == OutlineDragEnd(ids: ["c"], outcome: .notDropped))
+    }
+
+    @Test func beginsANativeDragWhenItsSessionBegins() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      (coordinator as any UICollectionViewDragDelegate)
+        .collectionView?(collectionView, dragSessionWillBegin: OutlineTestDragSession())
+      #expect(coordinator.dragTracker.isActive)
+    }
+
+    @Test func aDragFromElsewhereNeitherBeginsNorEndsTheSession() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      let foreign = OutlineTestDropSession(local: false)
+      coordinator.collectionView(collectionView, dropSessionDidEnter: foreign)
+      #expect(!coordinator.dragTracker.isActive)
+      coordinator.collectionView(collectionView, dropSessionDidEnter: OutlineTestDropSession())
+      coordinator.collectionView(collectionView, dropSessionDidEnd: foreign)
+      #expect(coordinator.dragTracker.isActive)
+      #expect(coordinator.currentDragIDs == ["c"])
+    }
+
+    @Test func endsTheSessionOnceWhetherTheDropOrTheDragEndsFirst() {
+      host.canDrag = { _ in true }
+      update()
+      startDrag(from: "c")
+      coordinator.collectionView(collectionView, dropSessionDidEnd: OutlineTestDropSession())
+      #expect(!coordinator.dragTracker.isActive)
+      (coordinator as any UICollectionViewDragDelegate)
+        .collectionView?(collectionView, dragSessionDidEnd: OutlineTestDragSession())
+      #expect(coordinator.dragTracker.end() == nil)
+    }
+
+    @Test func recordsAPerformedDrop() {
+      host.canDrag = { _ in true }
+      host.drop = OutlineDropHandler(validate: { _ in .accept(.copy) }, perform: { _, _ in true })
+      update()
+      startDrag(from: "c")
+      #expect(coordinator.performDrop(of: ["c"], at: .insert(into: "a", at: 0)))
+      #expect(coordinator.dragTracker.end()?.outcome == .performed(.copy))
+    }
+
+    @Test func recordsADropTheHostDeclinedToPerformAsRejected() {
+      host.canDrag = { _ in true }
+      host.drop = OutlineDropHandler(validate: { _ in .accept(.move) }, perform: { _, _ in false })
+      update()
+      startDrag(from: "c")
+      #expect(!coordinator.performDrop(of: ["c"], at: .insert(into: "a", at: 0)))
+      #expect(coordinator.dragTracker.end()?.outcome == .rejected)
+    }
+
+    @Test func recordsAReleaseWhereTheListForbidsTheDropAsRejected() {
+      host.canDrag = { _ in true }
+      host.drop = OutlineDropHandler(
+        validate: { $0.target.parent == "a" ? .reject : .accept(.move) }, perform: { _, _ in true })
+      update()
+      startDrag(from: "c")
+      #expect(coordinator.proposeDrop(of: ["c"], at: .onto("a")) == nil)
+      #expect(coordinator.dragTracker.end()?.outcome == .rejected)
+    }
+
+    @Test func forgetsAForbiddenPlaceWhenTheDragMovesOnOrLeaves() {
+      host.canDrag = { _ in true }
+      host.drop = OutlineDropHandler(
+        validate: { $0.target.parent == "a" ? .reject : .accept(.move) }, perform: { _, _ in true })
+      update()
+      startDrag(from: "c")
+      #expect(coordinator.proposeDrop(of: ["c"], at: .onto("a")) == nil)
+      #expect(coordinator.proposeDrop(of: ["c"], at: .insert(into: nil, at: 0)) != nil)
+      #expect(coordinator.proposeDrop(of: ["c"], at: .onto("a")) == nil)
+      coordinator.collectionView(collectionView, dropSessionDidExit: OutlineTestDropSession())
+      #expect(coordinator.dragTracker.end()?.outcome == .notDropped)
+    }
+
+    @Test func detachingEndsTheSession() async {
+      host.canDrag = { _ in true }
+      update()
+      startDrag(from: "c")
+      let tracker = coordinator.dragTracker
+      coordinator.detach()
+      #expect(!tracker.isActive)
+      #expect(tracker.ids.isEmpty)
+      // The host hears of the end after the update that detached the outline.
+      #expect(host.dragEvents == [.began(ids: ["c"])])
+      await tracker.reportsSettled()
+      #expect(host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .notDropped)])
+    }
+
+    @Test func reportsTheStartAndTheEndOfADragToTheHost() {
+      host.canDrag = { _ in true }
+      host.drop = OutlineDropHandler(validate: { _ in .accept(.move) }, perform: { _, _ in true })
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      #expect(host.dragEvents.isEmpty)
+      coordinator.collectionView(collectionView, dropSessionDidEnter: OutlineTestDropSession())
+      #expect(coordinator.performDrop(of: ["c"], at: .insert(into: "a", at: 0)))
+      coordinator.collectionView(collectionView, dropSessionDidEnd: OutlineTestDropSession())
+      (coordinator as any UICollectionViewDragDelegate)
+        .collectionView?(collectionView, dragSessionDidEnd: OutlineTestDragSession())
+      #expect(
+        host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .performed(.move))])
+    }
+
+    @Test func previewsTheCurrentDragWithTheHostsSummary() throws {
+      var asked: [[String]] = []
+      host.canDrag = { _ in true }
+      host.dragPreview = { ids in
+        asked.append(ids)
+        return AnyView(Text("\(ids.count) Items").frame(width: 120, height: 30))
+      }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      let provider = try #require(coordinator.dragSummaryPreview())
+      let preview = try #require(provider())
+      #expect(preview.view.bounds.size == CGSize(width: 120, height: 30))
+      #expect(preview.parameters.backgroundColor == .clear)
+      #expect(asked == [["c"]])
+    }
+
+    @Test func keepsTheRowImageWithoutASummary() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      #expect(coordinator.dragSummaryPreview() == nil)
+      host.dragPreview = { _ in nil }
+      update()
+      #expect(coordinator.dragSummaryPreview() == nil)
+    }
+
+    @Test func summarizesWhatADragFromARowWouldCarry() {
+      var asked: [[String]] = []
+      host.canDrag = { _ in true }
+      host.isPinned = { $0.id == "a" }
+      host.multiple = ["a", "a2", "c"]
+      host.expansion = ["a"]
+      host.dragPreview = { ids in
+        asked.append(ids)
+        return AnyView(Text("\(ids.count) Items"))
+      }
+      update(multipleSelection: true)
+      asked = []
+      #expect(coordinator.dragSummary(from: "c") != nil)
+      #expect(coordinator.dragSummary(from: "b") != nil)
+      #expect(coordinator.dragSummary(from: "a") == nil)
+      #expect(asked == [["a2", "c"], ["b"]])
+    }
+
+    @Test func reportsNothingForALongPressThatOnlyOpenedTheMenu() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      _ = coordinator.beginDrag(from: "a")
+      #expect(host.dragEvents.isEmpty)
     }
 
     @Test(arguments: [false, true])

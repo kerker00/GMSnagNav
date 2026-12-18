@@ -7,6 +7,42 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
+Drag sessions and summary previews. Apps learn when the user starts and stops dragging rows and
+what happened to the drag, and can show one image for a whole drag. Underneath, every drag now
+has one session with a defined start and a single end on both platforms, and work that a drag
+or a rename schedules for later is cancelled with what created it.
+
+### Added
+
+- `onOutlineDrag(_:)` with `OutlineDragEvent` and `OutlineDragOutcome`: reports `.began(ids:)`
+  when a drag of rows starts and exactly one `.ended(ids:outcome:)` when it ends, with the drop
+  performed (move or copy), rejected by the outline, or not dropped. A long press that only
+  opens a context menu is no drag; a drag through several drill-down levels is one drag; when
+  the outline goes away during a drag, the end is reported just after the SwiftUI update that
+  removed it.
+- `outlineDragPreview(_:)`: one image for the whole drag, such as "3 Items", instead of an image
+  of every row. The view is drawn with the outline's color scheme, locale and layout direction;
+  returning `nil` keeps the platform's row images. On iOS the lifted row turns into the summary
+  once the finger moves, and rows added during the drag update it.
+- Demo app: a Multiple Selection setting, a Summary Drag Preview setting, and a status in the
+  sidebar's bottom bar that names what the latest drag did.
+
+### Fixed
+
+- macOS: when a drag leaves the outline, a pending spring-loaded open no longer fires, and
+  containers opened during the drag close again, unless the host expanded them. The host's
+  cached drop answers are asked again when the drag returns.
+- iOS: the outline now notices the end of a drag it started even when no drop session ended
+  over it, so it no longer keeps the dragged elements until the next drag.
+
+### Changed
+
+- Work the outline schedules for later — spring-loaded opens, rename restarts, a click's toggle,
+  focus returns and pruning picked rows while editing — has one owner per outline and is
+  cancelled when the outline goes away. Both renderers share the spring-loading logic.
+
 ## [0.8.0] - 2026-12-18
 
 Content keys for row heights. On macOS, content-sized rows are measured again only when what
@@ -359,7 +395,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.8.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/kerker00/GMSnagNav/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/kerker00/GMSnagNav/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/kerker00/GMSnagNav/compare/0.5.2...0.6.0

@@ -4,6 +4,13 @@ import SwiftUI
 struct ContentView: View {
   @Environment(Library.self) private var library
   @State private var selection: LibraryItem.ID?
+  /// Every selected item while multiple selection is on.
+  @State private var selectedIDs: Set<LibraryItem.ID> = []
+  @AppStorage("multipleSelection") private var multipleSelection = false
+  #if os(iOS)
+    /// The window's width class: outside the split view, so a sidebar column does not count.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  #endif
   @State private var errorMessage: String?
   /// Which column a collapsed split view shows, such as on iPhone.
   @State private var compactColumn = NavigationSplitViewColumn.sidebar
@@ -49,9 +56,20 @@ struct ContentView: View {
     }
   }
 
+  /// Multiple selection, if the setting is on; never on iPhone, where a tap opens the row.
+  private var allowsMultipleSelection: Bool {
+    #if os(iOS)
+      multipleSelection && horizontalSizeClass != .compact
+    #else
+      multipleSelection
+    #endif
+  }
+
   private var sidebar: some View {
     SidebarView(
-      selection: $selection, navigationRequest: $navigationRequest, expansion: $expansion,
+      selection: $selection, selectedIDs: $selectedIDs,
+      allowsMultipleSelection: allowsMultipleSelection, navigationRequest: $navigationRequest,
+      expansion: $expansion,
       searchText: $searchText, renamingID: $renamingID, outlineActions: outlineActions,
       menuAvailability: menuAvailability, onActionResult: handleAction, onError: show)
   }
@@ -76,6 +94,12 @@ struct ContentView: View {
           compactColumn = .sidebar
         }
         .id(selection)
+      } else if selectedIDs.count > 1 {
+        ContentUnavailableView(
+          "\(selectedIDs.count) Items Selected", systemImage: "square.stack",
+          description: Text("Drag them, or use the context menu.")
+        )
+        .navigationTitle("Library")
       } else {
         ContentUnavailableView(
           "No Selection", systemImage: "sidebar.left",
@@ -94,6 +118,7 @@ struct ContentView: View {
     // bottom bar don't act on an item that is gone.
     .onChange(of: library.roots) {
       if let selection, library.item(selection) == nil { self.selection = nil }
+      selectedIDs = selectedIDs.filter { library.item($0) != nil }
     }
     .alert(
       "Action Failed",

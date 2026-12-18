@@ -186,6 +186,67 @@ let proposal = OutlineDropProposal(
 #expect(library.dropResult(for: proposal) == .reject)
 ```
 
+## Follow a drag
+
+Add ``SnagOutline/onOutlineDrag(_:)`` to learn when the user starts and stops dragging rows, for
+example to dim the dragged elements, to hold back changes to them, or to show a status:
+
+```swift
+.onOutlineDrag { event in
+  switch event {
+  case .began(let ids):
+    library.markMoving(ids)
+  case .ended(let ids, let outcome):
+    library.clearMoving(ids)
+    if outcome == .rejected { status = "These items cannot go there." }
+  }
+}
+```
+
+Every ``OutlineDragEvent/began(ids:)`` is followed by exactly one
+``OutlineDragEvent/ended(ids:outcome:)``, with one of these outcomes:
+
+- term ``OutlineDragOutcome/performed(_:)``: Your `perform` returned `true`, with the operation
+  it received.
+- term ``OutlineDragOutcome/rejected``: The user released the rows over the outline where your
+  validation did not allow the drop, or your `perform` returned `false`.
+- term ``OutlineDragOutcome/notDropped``: The user released the rows where nothing accepted them,
+  or cancelled the drag, for example with the Escape key. Neither platform tells these apart.
+
+Only drags of rows from this outline are reported. A long press that only opens a row's context
+menu is no drag. In a compact width with ``SnagOutline/outlineDrillDown(path:level:)``, a drag
+through several levels is one drag. When the outline goes away during a drag, the drag ends as
+``OutlineDragOutcome/notDropped``; the outline reports this just after the SwiftUI update that
+removed it, so your handler may change state as usual.
+
+## Summarize a drag
+
+By default, the dragged rows travel as images of themselves. With
+``SnagOutline/outlineDragPreview(_:)``, a single image stands for the whole drag instead — the
+way the Finder shows the number of files being moved:
+
+```swift
+.outlineDragPreview { ids in
+  ids.count < 2
+    ? nil
+    : Label("\(ids.count) Items", systemImage: "doc.on.doc")
+      .padding(8)
+      .background(.thickMaterial, in: .capsule)
+}
+```
+
+The closure receives the dragged elements in display order. Return `nil` to keep the images of
+the rows for that drag. The outline draws your view into an image with its own color scheme,
+locale and layout direction; draw the background and shape you want, as transparent space stays
+transparent. On macOS the image follows the pointer as soon as the drag begins. On iOS and iPadOS
+the lifted row turns into the image once the finger moves, and the image is drawn again with the
+new elements when the user adds rows to the drag by tapping them.
+
+On iOS and iPadOS with a context menu from ``SnagOutline/outlineContextMenu(_:)``, rows drag
+through SwiftUI, which needs the preview before any drag begins. There the outline asks for it
+whenever it shows a draggable row, with what a drag from that row would carry, so keep the
+closure fast.
+
 ## Move without dragging
 
 Add ``SnagOutline/outlineReorderable(_:)`` to expose Command-Option-Up and

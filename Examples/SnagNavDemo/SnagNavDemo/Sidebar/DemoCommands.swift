@@ -5,7 +5,7 @@ struct SidebarActions {
   let newSection: () -> Void
   let newFolder: () -> Void
   let newDocument: () -> Void
-  /// Deletes the selected item, or `nil` while nothing is selected.
+  /// Deletes the selected items, or `nil` while nothing is selected.
   let deleteSelection: (() -> Void)?
   let expandAll: () -> Void
   let collapseAll: () -> Void
@@ -26,6 +26,8 @@ struct DemoCommands: Commands {
   @AppStorage("showsBadges") private var showsBadges = true
   @AppStorage("showsDetails") private var showsDetails = false
   @AppStorage("largeRows") private var largeRows = false
+  @AppStorage("multipleSelection") private var multipleSelection = false
+  @AppStorage("summaryDragPreview") private var summaryDragPreview = true
 
   var body: some Commands {
     // "Show Sidebar" and "Hide Sidebar" in the View menu.
@@ -44,7 +46,7 @@ struct DemoCommands: Commands {
 
     CommandGroup(after: .pasteboard) {
       // No Command-Delete: in the name field it deletes to the start of the line.
-      Button("Delete Item") { actions?.deleteSelection?() }
+      Button("Delete") { actions?.deleteSelection?() }
         .disabled(actions?.deleteSelection == nil)
     }
 
@@ -59,6 +61,8 @@ struct DemoCommands: Commands {
       Toggle("Show Details", isOn: $showsDetails)
       Toggle("Pin Leading Rows", isOn: actions?.pinsLeadingRows ?? .constant(false))
         .disabled(actions == nil)
+      Toggle("Multiple Selection", isOn: $multipleSelection)
+      Toggle("Summary Drag Preview", isOn: $summaryDragPreview)
       Picker("Outline Style", selection: $style) {
         ForEach(DemoOutlineStyle.allCases) { Text($0.title).tag($0) }
       }

@@ -98,6 +98,10 @@ rows to their new place.
 - ``OutlineDropTarget``
 - ``OutlineDropResult``
 - ``OutlineDropOperation``
+- ``SnagOutline/onOutlineDrag(_:)``
+- ``OutlineDragEvent``
+- ``OutlineDragOutcome``
+- ``SnagOutline/outlineDragPreview(_:)``
 
 ### Appearance
 

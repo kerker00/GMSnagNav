@@ -87,16 +87,26 @@
     private var draggedIDsByToken: [String: ID] = [:]
     /// The host's answers for the current drag and snapshot.
     private var dropCache = DropResolutionCache<ID>()
+    /// The drag from this outline: begun, then ended once with its outcome.
+    let dragTracker = OutlineDragTracker<ID>()
+    /// Opens collapsed elements the pointer rests on during a drag.
+    private lazy var springLoader = OutlineSpringLoader<ID>(
+      hooks: .init(
+        toClose: { [unowned self] opened, parent in
+          self.tree.springLoadedToClose(opened, targetParent: parent)
+        },
+        canOpen: { [unowned self] id in !self.tree.children(of: id).isEmpty },
+        delay: { [unowned self] in self.springLoadingDelay },
+        candidate: { [unowned self] target in self.springLoadCandidate(for: target) },
+        show: { [unowned self] opened, closed in
+          self.showSpringLoading(opened: opened, closed: closed)
+        }
+      ))
     /// Collapsed elements opened temporarily by hovering over them during the current drag.
-    private var springLoaded: [ID] = []
-    /// The element the pointer rests on during a drag, and the pending task that opens it.
-    private var springLoadCandidate: ID?
-    private var springLoadTask: Task<Void, Never>?
-    private var springLoadTarget: OutlineDropTarget<ID>?
-    private var scheduledSpringDelay: Duration?
+    private var springLoaded: [ID] { springLoader.opened }
     /// Finishes once the pending spring-loading has opened its element or was cancelled, for tests.
     func springLoadingSettled() async {
-      await springLoadTask?.value
+      await springLoader.settled()
     }
     /// Where the system's spring-loading preferences are read from; replaced in tests.
     var systemDefaults = UserDefaults.standard
@@ -114,16 +124,20 @@
     /// changes are not mistaken for user interaction and written back into the bindings.
     private var isApplyingUpdate = false
     private let clickTarget = OutlineClickTarget()
-    /// A single click on an unselectable container toggles it once the double-click interval has
-    /// passed, so a double-click can still run the primary action instead.
-    private var pendingToggle: Task<Void, Never>?
+    /// The delayed toggle of a clicked container and the focus return after renaming.
+    private let deferred = OutlineDeferredEffects<OutlineDeferredEffect>()
 
     /// Replaces the system's double-click interval, for tests.
     var doubleClickDelayOverride: Duration?
 
     /// Finishes once a pending toggle has run or was cancelled, for tests.
     func pendingToggleSettled() async {
-      await pendingToggle?.value
+      await deferred.settled(.toggle)
+    }
+
+    /// Finishes once every pending deferred effect has run or was cancelled, for tests.
+    func deferredEffectsSettled() async {
+      await deferred.settled()
     }
 
     /// Connects the coordinator to an outline view as its data source, delegate and click target.
@@ -151,6 +165,7 @@
       (outlineView as? SnagOutlineView)?.onHorizontalArrow = { [weak self] forward in
         self?.handleHorizontalArrow(forward: forward) ?? false
       }
+      (outlineView as? SnagOutlineView)?.onDragExit = { [weak self] in self?.dragExited() }
       outlineView.registerForDraggedTypes([Self.draggedRowType])
       outlineView.setDraggingSourceOperationMask([.move, .copy], forLocal: true)
       outlineView.setDraggingSourceOperationMask([], forLocal: false)
@@ -167,6 +182,7 @@
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
       self.renderer = renderer
       self.locale = locale
+      dragTracker.report = renderer.behavior.dragEvents
       let oldTree = tree
       renderer.behavior.reportDuplicateIDs(in: renderer.tree, previous: oldTree)
       tree = renderer.tree
@@ -234,8 +250,13 @@
       cancelRenameRestart()
       hierarchyReveal.cancel()
       navigation.cancel()
+      // A drag that began here ends with the outline; AppKit's later end then changes nothing.
+      // SwiftUI detaches during an update, so the host hears of the end just after it.
+      draggedIDsByToken.removeAll()
+      dropCache.removeAll()
       endSpringLoading()
-      pendingToggle?.cancel()
+      dragTracker.endOutsideUpdate()
+      deferred.cancelAll()
       renderer = nil
       outlineView = nil
     }
@@ -542,16 +563,85 @@
 
     func outlineView(
       _ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+      willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]
+    ) {
+      let ids = draggedItems.compactMap { id(of: $0) }
+      dragBegan(with: ids)
+      showDragSummary(for: ids, in: session, at: screenPoint)
+    }
+
+    /// Replaces the images of the dragged rows with the host's summary, shown at the pointer.
+    private func showDragSummary(
+      for ids: [ID], in session: NSDraggingSession, at screenPoint: NSPoint
+    ) {
+      guard let outlineView, let window = outlineView.window,
+        let image = dragSummaryImage(for: ids)
+      else { return }
+      let pointer = outlineView.convert(window.convertPoint(fromScreen: screenPoint), from: nil)
+      let frame = NSRect(
+        x: pointer.x - 16, y: pointer.y - image.size.height / 2,
+        width: image.size.width, height: image.size.height)
+      session.draggingFormation = .none
+      var isFirst = true
+      session.enumerateDraggingItems(
+        options: [], for: outlineView, classes: [NSPasteboardItem.self], searchOptions: [:]
+      ) { item, _, _ in
+        if isFirst {
+          item.setDraggingFrame(frame, contents: image)
+          isFirst = false
+        } else {
+          item.imageComponentsProvider = { [] }
+        }
+      }
+    }
+
+    /// The host's summary of a drag of `ids`, drawn for the outline's window; `nil` without one.
+    func dragSummaryImage(for ids: [ID]) -> NSImage? {
+      guard !ids.isEmpty, let outlineView, let preview = renderer?.behavior.dragPreview?(ids)
+      else { return nil }
+      let scale = outlineView.window?.backingScaleFactor ?? 2
+      let isDark = outlineView.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+      let traits = OutlineDragPreviewImage.Traits(
+        scale: scale, colorScheme: isDark ? .dark : .light, locale: locale,
+        layoutDirection: outlineView.userInterfaceLayoutDirection == .rightToLeft
+          ? .rightToLeft : .leftToRight)
+      guard let image = OutlineDragPreviewImage.render(preview, traits: traits) else { return nil }
+      return NSImage(
+        cgImage: image,
+        size: NSSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale))
+    }
+
+    func outlineView(
+      _ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
       endedAt screenPoint: NSPoint, operation: NSDragOperation
     ) {
       endDrag()
     }
 
-    /// Forgets the drag's tokens and cached answers and closes spring-loaded elements.
-    func endDrag() {
+    /// Starts the session of a drag of `ids` from this outline.
+    func dragBegan(with ids: [ID]) {
+      dragTracker.prepare(ids)
+      dragTracker.begin()
+    }
+
+    /// Ends the hover work when a drag leaves the outline: a pending open no longer fires,
+    /// spring-loaded elements close, and the host's answers are asked again on return. The drag
+    /// itself goes on and may come back.
+    func dragExited() {
+      dragTracker.recordExit(from: ObjectIdentifier(self))
+      dropCache.removeAll()
+      endSpringLoading()
+    }
+
+    /// Ends the drag: forgets its tokens and cached answers, closes spring-loaded elements, and
+    /// ends the session.
+    ///
+    /// - Returns: The session's elements and outcome, once for a drag that began.
+    @discardableResult func endDrag() -> OutlineDragEnd<ID>? {
       draggedIDsByToken.removeAll()
       dropCache.removeAll()
       endSpringLoading()
+      return dragTracker.end()
     }
 
     // MARK: Spring-loading
@@ -574,71 +664,35 @@
     }
 
     private func synchronizeSpringLoading() {
-      guard let target = springLoadTarget else { return }
-      updateSpringLoading(
-        hovering: target.parent.map(box(for:)),
-        childIndex: target.childIndex ?? NSOutlineViewDropOnItemIndex)
+      springLoader.resync()
     }
 
     /// Opens collapsed elements the pointer rests on and closes the ones it has left.
     func updateSpringLoading(hovering item: Any?, childIndex: Int) {
-      let target = target(item: item, childIndex: childIndex)
-      springLoadTarget = target
-      guard let delay = springLoadingDelay else {
-        endSpringLoading()
-        springLoadTarget = target
-        return
-      }
-      for id in tree.springLoadedToClose(springLoaded, targetParent: target.parent) {
-        springLoaded.removeAll { $0 == id }
-        if renderer?.expansion.contains(id) != true { setSpringLoaded(id, expanded: false) }
-      }
-
-      var candidate: ID?
-      if childIndex == NSOutlineViewDropOnItemIndex, let id = id(of: item),
-        !tree.children(of: id).isEmpty, outlineView?.isItemExpanded(box(for: id)) == false
-      {
-        candidate = id
-      }
-      guard
-        candidate != springLoadCandidate
-          || (candidate != nil && scheduledSpringDelay != delay)
-      else { return }
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = candidate
-      scheduledSpringDelay = nil
-      guard let candidate else { return }
-      scheduledSpringDelay = delay
-      springLoadTask = Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        guard !Task.isCancelled, let self, self.springLoadCandidate == candidate else { return }
-        self.springLoadTask = nil
-        self.springLoadCandidate = nil
-        self.scheduledSpringDelay = nil
-        guard self.springLoadingDelay == delay else {
-          self.synchronizeSpringLoading()
-          return
-        }
-        guard !self.tree.children(of: candidate).isEmpty else { return }
-        self.springLoaded.append(candidate)
-        self.setSpringLoaded(candidate, expanded: true)
-      }
+      springLoader.hover(target(item: item, childIndex: childIndex))
     }
 
     /// Closes what spring-loading opened, unless the host expanded it in the meantime — for
     /// example to reveal the elements just dropped into it.
     func endSpringLoading() {
-      springLoadTarget = nil
-      scheduledSpringDelay = nil
-      springLoadTask?.cancel()
-      springLoadTask = nil
-      springLoadCandidate = nil
+      springLoader.end()
+    }
+
+    /// The collapsed element that dropping onto `target` would open.
+    private func springLoadCandidate(for target: OutlineDropTarget<ID>) -> ID? {
+      guard target.childIndex == nil, let id = target.parent, !tree.children(of: id).isEmpty,
+        outlineView?.isItemExpanded(box(for: id)) == false
+      else { return nil }
+      return id
+    }
+
+    private func showSpringLoading(opened: [ID], closed: [ID]) {
       let expansion = renderer?.expansion ?? []
-      let toClose = tree.springLoadedToClose(springLoaded, targetParent: nil)
-      springLoaded.removeAll()
-      for id in toClose where !expansion.contains(id) {
+      for id in closed where !expansion.contains(id) {
         setSpringLoaded(id, expanded: false)
+      }
+      for id in opened {
+        setSpringLoaded(id, expanded: true)
       }
     }
 
@@ -661,13 +715,22 @@
       _ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?,
       proposedChildIndex index: Int
     ) -> NSDragOperation {
-      let ids = draggedIDs(on: info.draggingPasteboard)
-      guard !ids.isEmpty else { return [] }
+      validateDrop(
+        of: draggedIDs(on: info.draggingPasteboard), onto: item, childIndex: index,
+        copying: Self.isCopyRequested(by: info))
+    }
+
+    /// Answers AppKit's proposed position for dragged elements of this outline: follows it with
+    /// spring-loading, moves the drop to a target the host redirected to, and records for the
+    /// session whether the drop is allowed here.
+    func validateDrop(
+      of ids: [ID], onto item: Any?, childIndex index: Int, copying: Bool = false
+    ) -> NSDragOperation {
+      guard !ids.isEmpty, let outlineView else { return [] }
       updateSpringLoading(hovering: item, childIndex: index)
-      guard
-        let drop = resolveDrop(
-          of: ids, onto: item, childIndex: index, copying: Self.isCopyRequested(by: info))
-      else { return [] }
+      let drop = resolveDrop(of: ids, onto: item, childIndex: index, copying: copying)
+      dragTracker.recordProposal(allowed: drop != nil, at: ObjectIdentifier(self))
+      guard let drop else { return [] }
       if drop.proposal.target != target(item: item, childIndex: index) {
         outlineView.setDropItem(
           drop.proposal.target.parent.map(box(for:)),
@@ -718,8 +781,13 @@
     ) -> Bool {
       guard let drop = renderer?.behavior.drop,
         let resolved = resolveDrop(of: ids, onto: item, childIndex: childIndex, copying: copying)
-      else { return false }
-      return drop.perform(resolved.proposal, resolved.operation)
+      else {
+        dragTracker.recordDrop(performed: false, operation: copying ? .copy : .move)
+        return false
+      }
+      let performed = drop.perform(resolved.proposal, resolved.operation)
+      dragTracker.recordDrop(performed: performed, operation: resolved.operation)
+      return performed
     }
 
     private func target(item: Any?, childIndex: Int) -> OutlineDropTarget<ID> {
@@ -1122,13 +1190,8 @@
         toggle(id)
         return
       }
-      pendingToggle?.cancel()
       let delay = doubleClickDelayOverride ?? .seconds(NSEvent.doubleClickInterval)
-      pendingToggle = Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        guard !Task.isCancelled else { return }
-        self?.toggle(id)
-      }
+      deferred.schedule(.toggle, after: delay) { [weak self] in self?.toggle(id) }
     }
 
     private func handleDoubleClick() {
@@ -1138,8 +1201,7 @@
 
     /// Runs the primary action for a double-clicked row and cancels a pending toggle.
     func handleDoubleClick(onRow row: Int) {
-      pendingToggle?.cancel()
-      pendingToggle = nil
+      deferred.cancel(.toggle)
       guard let primaryAction = renderer?.behavior.primaryAction, let outlineView else { return }
       guard row >= 0, let id = id(of: outlineView.item(atRow: row)) else { return }
       primaryAction(activatedIDs(for: id))
@@ -1150,7 +1212,7 @@
     /// the outline.
     private func takeFocusBack() {
       // After SwiftUI has removed the text field, which would otherwise keep the focus.
-      Task { @MainActor [weak self] in
+      deferred.schedule(.focusReturn) { [weak self] in
         guard let self, let outlineView = self.outlineView,
           self.renderer?.behavior.renaming?.renaming.wrappedValue == nil
         else { return }
@@ -1172,7 +1234,7 @@
         case .started:
           return true
         case .restarting:
-          pendingRenameRestart = RenameRestart(id: id)
+          renameRestart.request(id)
           return true
         case .refused:
           break
@@ -1181,21 +1243,13 @@
       return handlePrimaryAction()
     }
 
-    /// An element whose stuck rename starts over after the next update; see `handleReturn()`.
-    private struct RenameRestart {
-      let id: ID
-      let token = UUID()
-    }
+    /// A stuck rename that starts over after the next update; see `handleReturn()`.
+    private let renameRestart = OutlineRenameRestart<ID>()
 
-    private var pendingRenameRestart: RenameRestart?
-    private var renameRestartTask: Task<Void, Never>?
-
-    func renameRestartSettled() async { await renameRestartTask?.value }
+    func renameRestartSettled() async { await renameRestart.settled() }
 
     private func cancelRenameRestart() {
-      pendingRenameRestart = nil
-      renameRestartTask?.cancel()
-      renameRestartTask = nil
+      renameRestart.cancel()
     }
 
     private func canRestartRenaming(_ id: ID) -> Bool {
@@ -1210,26 +1264,13 @@
     /// Names the element of a restarted rename again, once an update has shown its row without
     /// the text field.
     private func restartPendingRename() {
-      guard let request = pendingRenameRestart else { return }
-      guard canRestartRenaming(request.id) else {
-        cancelRenameRestart()
-        return
-      }
-      guard renameRestartTask == nil else { return }
-      // Not during this update: SwiftUI would not notice a change made while it updates.
-      renameRestartTask = Task { @MainActor [weak self] in
-        guard !Task.isCancelled, let self,
-          self.pendingRenameRestart?.token == request.token
-        else { return }
-        guard self.canRestartRenaming(request.id) else {
-          self.cancelRenameRestart()
-          return
-        }
-        self.pendingRenameRestart = nil
-        self.renameRestartTask = nil
-        self.renameOwnership.invalidate()
-        self.renderer?.behavior.renaming?.renaming.wrappedValue = request.id
-      }
+      renameRestart.update(
+        canRestart: { [weak self] id in self?.canRestartRenaming(id) ?? false },
+        restart: { [weak self] id in
+          guard let self else { return }
+          self.renameOwnership.invalidate()
+          self.renderer?.behavior.renaming?.renaming.wrappedValue = id
+        })
     }
 
     /// Runs the primary action independently of the Return-to-rename behavior.

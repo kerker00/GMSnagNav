@@ -149,8 +149,18 @@
       update()
       host.expansion = []
       update()
-      for _ in 0..<100 where host.picked.count == 3 { await Task.yield() }
+      await coordinator.deferredEffectsSettled()
       #expect(host.picked == ["c"])
+    }
+
+    @Test func detachingDropsAPendingPrune() async {
+      host.picked = ["a1", "a2", "c"]
+      update()
+      host.expansion = []
+      update()
+      coordinator.detach()
+      await coordinator.deferredEffectsSettled()
+      #expect(host.picked == ["a1", "a2", "c"])
     }
 
     @Test func aLevelPicksContainersInsteadOfOpeningThem() throws {

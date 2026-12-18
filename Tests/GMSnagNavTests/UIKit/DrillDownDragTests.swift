@@ -15,6 +15,7 @@
       var performed: [OutlineDropProposal<String>] = []
       /// Coordinators hold their collection views weakly, like the hosting SwiftUI view does.
       var collectionViews: [UICollectionView] = []
+      var dragEvents: [OutlineDragEvent<String>] = []
     }
 
     let host = Host()
@@ -39,6 +40,7 @@
       let host = host
       var behavior = OutlineBehavior<TestItem>()
       behavior.canDrag = { _ in true }
+      behavior.dragEvents = { host.dragEvents.append($0) }
       behavior.drop = OutlineDropHandler(
         validate: { _ in .accept(.move) },
         perform: { proposal, _ in
@@ -100,6 +102,35 @@
       let collectionView = try #require(pushed.collectionView)
       pushed.collectionView(collectionView, dropSessionDidEnd: OutlineTestDropSession())
       #expect(root.currentDragIDs.isEmpty)
+    }
+
+    @Test func theLevelsShareOneSessionThatEndsOnce() throws {
+      let root = level(nil)
+      let rootView = try #require(root.collectionView)
+      _ = root.beginDrag(from: "c")
+      root.collectionView(rootView, dropSessionDidEnter: OutlineTestDropSession())
+      let pushed = level("a")
+      let pushedView = try #require(pushed.collectionView)
+      pushed.collectionView(pushedView, dropSessionDidEnter: OutlineTestDropSession())
+      #expect(pushed.performDrop(of: pushed.currentDragIDs, at: .insert(into: "a", at: 0)))
+      pushed.collectionView(pushedView, dropSessionDidEnd: OutlineTestDropSession())
+      #expect(!dragContext.tracker.isActive)
+      root.collectionView(rootView, dropSessionDidEnd: OutlineTestDropSession())
+      #expect(dragContext.tracker.end() == nil)
+      #expect(
+        host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .performed(.move))])
+    }
+
+    @Test func detachingALevelKeepsTheDragGoing() {
+      let root = level(nil)
+      _ = root.beginDrag(from: "c")
+      let pushed = level("a")
+      dragContext.tracker.begin()
+      root.detach()
+      #expect(pushed.currentDragIDs == ["c"])
+      #expect(host.dragEvents == [.began(ids: ["c"])])
+      #expect(dragContext.tracker.end() == OutlineDragEnd(ids: ["c"], outcome: .notDropped))
+      #expect(host.dragEvents.count == 2)
     }
   }
 #endif

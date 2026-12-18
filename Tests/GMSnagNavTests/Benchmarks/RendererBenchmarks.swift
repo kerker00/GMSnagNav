@@ -66,7 +66,8 @@ struct BenchmarkHover {
     let run = BenchmarkRun(layer: Driver.layer, configuration: configuration)
     for shape in configuration.shapes {
       for size in configuration.sizes {
-        measure(Driver.self, shape: shape, size: size, in: run)
+        autoreleasepool { measure(Driver.self, shape: shape, size: size, in: run) }
+        try run.save(version: GMSnagNav.version)
       }
     }
     try run.write(version: GMSnagNav.version)
@@ -157,7 +158,17 @@ struct BenchmarkHover {
       let one = [rows[rows.count / 2].id]
       let many = BenchmarkClosures.spread(
         rows.map(\.id), count: min(Plan.manySelected, rows.count / 2))
-      for selected in [one, many] {
+      // A single visible row, as of a collapsed chain, has no larger group to select or drag.
+      let groups = many.count > 1 ? [one, many] : [one]
+      if many.count <= 1 {
+        run.skip(
+          "select many", shape: shape, size: size, expansion: state,
+          note: "\(rows.count) visible rows")
+        run.skip(
+          "drop hover, many dragged", shape: shape, size: size, expansion: state,
+          note: "\(rows.count) visible rows")
+      }
+      for selected in groups {
         record(
           "select \(selected.count)", expansion: state,
           prepare: {
@@ -171,7 +182,7 @@ struct BenchmarkHover {
       }
 
       // Hovering during a drag of the selected rows.
-      for dragged in [one, many] {
+      for dragged in groups {
         host.selection = Set(dragged)
         driver.update()
         let hover = driver.hover(dragging: dragged, over: rows, count: Plan.hoverProposals)

@@ -89,6 +89,8 @@ final class BenchmarkRun {
   init(layer: String, configuration: BenchmarkConfiguration) {
     self.layer = layer
     self.configuration = configuration
+    // Show progress line by line, also when the output goes to a file.
+    setvbuf(stdout, nil, _IOLBF, 0)
   }
 
   /// Runs `operation` once to warm up and then ``runs`` times, and records the median and the
@@ -106,12 +108,16 @@ final class BenchmarkRun {
     let clock = ContinuousClock()
     var counts: [String: Int] = [:]
     func timed() -> Duration {
-      prepare()
-      calls.reset()
-      let duration = clock.measure { blackHole(body()) }
-      counts = calls.counts
-      finish()
-      return duration
+      // A test runs without a run loop turn between operations: drain what each run
+      // autoreleases, as an app's run loop would, so native views do not pile up.
+      autoreleasepool {
+        prepare()
+        calls.reset()
+        let duration = clock.measure { blackHole(body()) }
+        counts = calls.counts
+        finish()
+        return duration
+      }
     }
     guard timed() <= configuration.limit else {
       append(
@@ -167,6 +173,26 @@ final class BenchmarkRun {
   /// - Returns: The file the results were written to.
   @discardableResult
   func write(version: String) throws -> URL {
+    let url = try save(version: version)
+    print(
+      """
+
+      GMSnagNav \(version) \(layer) on \(Self.device), \
+      \(ProcessInfo.processInfo.operatingSystemVersionString), \(Self.buildConfiguration) build
+      | Shape | Size | Expansion | Operation | Median ms | Slowest ms | Host calls | Note |
+      |---|---:|---|---|---:|---:|---|---|
+      """)
+    for record in records { print(Self.row(record)) }
+    print("\nResults: \(url.path)")
+    return url
+  }
+
+  /// Writes the records so far to `<layer>-<platform>.json`, so a run that ends early keeps
+  /// what it measured.
+  ///
+  /// - Returns: The file the results were written to.
+  @discardableResult
+  func save(version: String) throws -> URL {
     let report = Report(
       layer: layer, platform: Self.platform, device: Self.device,
       operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString,
@@ -180,17 +206,6 @@ final class BenchmarkRun {
     let url = configuration.outputDirectory.appending(
       path: "gmsnagnav-benchmark-\(layer)-\(Self.platform).json")
     try encoder.encode(report).write(to: url)
-
-    print(
-      """
-
-      GMSnagNav \(version) \(layer) on \(Self.device), \(report.operatingSystem), \
-      \(Self.buildConfiguration) build
-      | Shape | Size | Expansion | Operation | Median ms | Slowest ms | Host calls | Note |
-      |---|---:|---|---|---:|---:|---|---|
-      """)
-    for record in records { print(Self.row(record)) }
-    print("\nResults: \(url.path)")
     return url
   }
 

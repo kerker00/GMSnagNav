@@ -21,7 +21,8 @@ import Testing
     let run = BenchmarkRun(layer: "L1-core", configuration: configuration)
     for shape in configuration.shapes {
       for size in configuration.sizes {
-        measure(shape: shape, size: size, in: run)
+        autoreleasepool { measure(shape: shape, size: size, in: run) }
+        try run.save(version: GMSnagNav.version)
       }
     }
     try run.write(version: GMSnagNav.version)

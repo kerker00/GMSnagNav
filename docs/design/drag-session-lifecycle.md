@@ -195,6 +195,53 @@ drill-down stack's `.onChange` writes run synchronously. None needs a change.
    owns the toggle, both focus returns and the editing prune; no renderer starts a bare task.
 4. Tests for each: detach, a superseding effect, a removed target, and settlement.
 
+## Step 4 plan: session and hover state (2026-12-18)
+
+No public API yet; step 5 builds the callback on top of this.
+
+**Drag state today.** macOS keeps `draggedIDsByToken`, `dropCache`, the spring loader and the
+`isSpringLoading` flag in the coordinator; `endDrag()` and `dragExited()` clear them; nothing marks
+the start. iOS keeps the dragged identifiers in `OutlineDragContext.ids`, shared by drill-down
+levels, and per collection view `pendingTarget`, `dragRowFrames`, `dropIndicator`, `dropCache`
+and the spring loader; every level's `dropSessionDidEnd` clears the shared identifiers, with
+nothing that makes the end happen once.
+
+**1. A session tracker, one per outline.** `OutlineDragTracker<ID>` in a new `DragSession.swift`,
+moved together with `OutlineDragContext`, which owns it on iOS so all levels share it; the AppKit
+coordinator owns its own. It holds the current session: identifiers in order, a token, whether it
+has begun, and what happened to it (performed with move or copy, rejected, or nothing). Its
+transitions:
+- `prepare(ids)`: records what a drag would carry (iOS `beginDrag`, `itemsForAddingTo`; macOS
+  the pasteboard writers). Not a start: SwiftUI prepares when a long press only opens the menu.
+- `begin()`: starts the prepared session once (macOS `draggingSession(_:willBeginAt:forItems:)`;
+  iOS the first `dropSessionDidEnter` of any level, or `dragSessionWillBegin` for native rows).
+- `recordDrop(performed:operation:)` and `recordRejection()`: from `acceptDrop` and
+  `performDropWith`, and from a final proposal that forbade the drop.
+- `end()`: ends a begun session exactly once and returns its identifiers and outcome; further
+  calls for the same session do nothing (macOS `endedAt`; iOS `dropSessionDidEnd` of every level
+  and `dragSessionDidEnd`, whichever comes first).
+- A `prepare` or `begin` while an earlier session has not ended ends that one first, as not
+  dropped, so no session is left without an end.
+- Only this outline's own drags count: on iOS a drop session must be local and carry the
+  outline's row type, as `draggedIDs(in:)` checks today; drags from other apps passing over the
+  outline never end or start a session.
+
+**2. Hover state per destination.** One teardown per platform for what hovering creates, called
+on exit and on end: macOS `dropCache` and the spring loader (`dragExited()` already does this);
+iOS `pendingTarget`, `dragRowFrames`, `dropIndicator`, `dropCache` and the spring loader, today
+repeated in `dropSessionDidExit` and `dropSessionDidEnd`. The tracker's identifiers no longer
+live in the hover code.
+
+**3. Detach.** Detaching a drill-down level keeps the shared session running; the drag goes on in
+the other levels. Detaching the outline that owns the tracker (macOS, or iOS without levels) ends
+a begun session as not dropped.
+
+**4. Tests.** Tracker unit tests for every transition above, including a second end, a stale
+session, a foreign session and the levels. Coordinator tests through the native delegate methods
+where they can be called; `NSDraggingSession` has no public initializer, so macOS begin and end
+are also reachable through coordinator methods. The known issue
+`endingTheDragItStartedForgetsTheDraggedElements` becomes a regular test.
+
 ## Order
 
 1. Tests that pin today's behavior, including the suspected macOS hover gap (D7). Done.

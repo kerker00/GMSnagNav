@@ -17,6 +17,13 @@
     /// its content, such as in its indentation, then shows no menu rather than letting the event
     /// reach the menu for empty space around the outline.
     var rowsShowHostedMenus = false
+    /// Called when a drag leaves the outline; the data source has no such callback.
+    var onDragExit: (() -> Void)?
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+      super.draggingExited(sender)
+      onDragExit?()
+    }
 
     /// Lets the controls of a row's accessory take their clicks, instead of the outline selecting,
     /// opening or dragging the row.

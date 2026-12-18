@@ -151,6 +151,7 @@
       (outlineView as? SnagOutlineView)?.onHorizontalArrow = { [weak self] forward in
         self?.handleHorizontalArrow(forward: forward) ?? false
       }
+      (outlineView as? SnagOutlineView)?.onDragExit = { [weak self] in self?.dragExited() }
       outlineView.registerForDraggedTypes([Self.draggedRowType])
       outlineView.setDraggingSourceOperationMask([.move, .copy], forLocal: true)
       outlineView.setDraggingSourceOperationMask([], forLocal: false)
@@ -545,6 +546,14 @@
       endedAt screenPoint: NSPoint, operation: NSDragOperation
     ) {
       endDrag()
+    }
+
+    /// Ends the hover work when a drag leaves the outline: a pending open no longer fires,
+    /// spring-loaded elements close, and the host's answers are asked again on return. The drag
+    /// itself goes on and may come back.
+    func dragExited() {
+      dropCache.removeAll()
+      endSpringLoading()
     }
 
     /// Forgets the drag's tokens and cached answers and closes spring-loaded elements.

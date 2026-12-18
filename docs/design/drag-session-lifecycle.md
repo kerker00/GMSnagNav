@@ -25,12 +25,13 @@ decisions needed before implementation.
 The source end is reliable on macOS: AppKit calls `endedAt` once per session, also when the drop
 is cancelled or lands outside the outline.
 
-**Gap (confirmed by tests, 2026-12-18):** nothing ends hover work when the pointer leaves the
+**Gap (confirmed by tests and fixed, 2026-12-18):** nothing ended hover work when the pointer leaves the
 outline. A spring-loading timer that is pending at that moment still fires and opens a folder
 after the pointer has gone, and opened folders stay open until the session ends. This is the
 macOS counterpart of BUG-010, which was fixed on iOS in 0.5.1. The tests
-`leavingTheOutlineCancelsAPendingOpen` and `leavingTheOutlineClosesSpringLoadedElements` record
-it as a known issue until 0.9.0 fixes it.
+`leavingTheOutlineCancelsAPendingOpen` and `leavingTheOutlineClosesSpringLoadedElements` first
+recorded it as a known issue. `SnagOutlineView` now overrides `draggingExited(_:)`, and the
+coordinator's `dragExited()` ends the hover work while the drag goes on.
 
 ### iOS and iPadOS (`UIKitOutlineCoordinator`)
 
@@ -143,7 +144,8 @@ hover clean-up) but also the rename restart and reveal/scroll effects get an own
 generation and cancellation, on both platforms.
 
 **D7 — macOS hover exit.** Confirm the suspected gap with a test first, then fix it in 0.9.0 as
-part of the hover state. Confirmed on 2026-12-18 (see above).
+part of the hover state. Confirmed and fixed on 2026-12-18, ahead of the hover-state model at
+the owner's request (see above).
 
 ## Order
 

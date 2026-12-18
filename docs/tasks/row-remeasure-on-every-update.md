@@ -1,6 +1,6 @@
 # Task: stop re-measuring every content-sized row on every update (macOS)
 
-Status: **done** in 0.7.1 (`outlineRowSizing(contentKey:_:)`; lazy measuring not needed for now) · Found: 2026-12-11 · Affects: **0.6.0** (AppKit renderer) · Kind: performance
+Status: **done** in 0.8.0 (`outlineRowSizing(contentKey:_:)`; lazy measuring not needed for now) · Found: 2026-12-11 · Affects: **0.6.0** (AppKit renderer) · Kind: performance
 
 ## Problem
 

@@ -373,7 +373,9 @@
 
     /// Whether the element's row is shown, i.e. all of its ancestors are expanded.
     private func displayedRowsContain(_ id: ID) -> Bool {
-      if let level = renderer?.level { return tree.contains(id) && tree.parent(of: id) == level.container }
+      if let level = renderer?.level {
+        return tree.contains(id) && tree.parent(of: id) == level.container
+      }
       return tree.ancestors(of: id).allSatisfy(displayedExpansion.contains)
     }
 

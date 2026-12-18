@@ -1825,6 +1825,73 @@
       #expect(coordinator.draggedIDs(in: [writer]).isEmpty)
     }
 
+    // MARK: Drag session
+
+    @Test func endsADragThatBeganOnceAsNotDropped() {
+      update()
+      coordinator.dragBegan(with: ["c"])
+      #expect(coordinator.dragTracker.isActive)
+      #expect(coordinator.endDrag() == OutlineDragEnd(ids: ["c"], outcome: .notDropped))
+      #expect(coordinator.endDrag() == nil)
+    }
+
+    @Test func reportsNoSessionForADragThatNeverBegan() {
+      update()
+      coordinator.dragBegan(with: [])
+      #expect(!coordinator.dragTracker.isActive)
+      #expect(coordinator.endDrag() == nil)
+    }
+
+    @Test func reportsAPerformedDropWithItsOperation() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.performDrop(of: ["a"], onto: nil, childIndex: 3))
+      #expect(coordinator.endDrag()?.outcome == .performed(.move))
+    }
+
+    @Test func reportsADropTheHostDeclinedToPerformAsRejected() {
+      host.drop = OutlineDropHandler(validate: { _ in .accept(.copy) }, perform: { _, _ in false })
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(!coordinator.performDrop(of: ["a"], onto: nil, childIndex: 3, copying: true))
+      #expect(coordinator.endDrag()?.outcome == .rejected)
+    }
+
+    @Test func reportsAReleaseWhereTheOutlineForbidsTheDropAsRejected() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      #expect(coordinator.endDrag()?.outcome == .rejected)
+    }
+
+    @Test func forgetsAForbiddenPlaceWhenTheDragMovesOn() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      #expect(coordinator.validateDrop(of: ["a"], onto: nil, childIndex: 3) == .move)
+      #expect(coordinator.endDrag()?.outcome == .notDropped)
+    }
+
+    @Test func forgetsAForbiddenPlaceWhenTheDragLeavesTheOutline() {
+      host.drop = acceptAll()
+      update()
+      coordinator.dragBegan(with: ["a"])
+      #expect(coordinator.validateDrop(of: ["a"], onto: item("a"), childIndex: 0) == [])
+      leaveOutline()
+      #expect(coordinator.endDrag()?.outcome == .notDropped)
+    }
+
+    @Test func detachingEndsTheSession() {
+      update()
+      coordinator.dragBegan(with: ["c"])
+      coordinator.detach()
+      #expect(!coordinator.dragTracker.isActive)
+      #expect(coordinator.endDrag() == nil)
+    }
+
     @Test func treatsAnOptionLimitedMaskAsACopyRequest() {
       typealias Coordinator = OutlineCoordinator<TestItem, Text>
       #expect(Coordinator.isCopyRequested(mask: [.copy]))

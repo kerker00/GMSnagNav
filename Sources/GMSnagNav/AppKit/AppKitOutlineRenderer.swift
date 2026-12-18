@@ -87,6 +87,8 @@
     private var draggedIDsByToken: [String: ID] = [:]
     /// The host's answers for the current drag and snapshot.
     private var dropCache = DropResolutionCache<ID>()
+    /// The drag from this outline: begun, then ended once with its outcome.
+    let dragTracker = OutlineDragTracker<ID>()
     /// Opens collapsed elements the pointer rests on during a drag.
     private lazy var springLoader = OutlineSpringLoader<ID>(
       hooks: .init(
@@ -247,7 +249,8 @@
       cancelRenameRestart()
       hierarchyReveal.cancel()
       navigation.cancel()
-      endSpringLoading()
+      // A drag that began here ends with the outline; AppKit's later end then changes nothing.
+      endDrag()
       deferred.cancelAll()
       renderer = nil
       outlineView = nil
@@ -555,24 +558,42 @@
 
     func outlineView(
       _ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+      willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]
+    ) {
+      dragBegan(with: draggedItems.compactMap { id(of: $0) })
+    }
+
+    func outlineView(
+      _ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
       endedAt screenPoint: NSPoint, operation: NSDragOperation
     ) {
       endDrag()
+    }
+
+    /// Starts the session of a drag of `ids` from this outline.
+    func dragBegan(with ids: [ID]) {
+      dragTracker.prepare(ids)
+      dragTracker.begin()
     }
 
     /// Ends the hover work when a drag leaves the outline: a pending open no longer fires,
     /// spring-loaded elements close, and the host's answers are asked again on return. The drag
     /// itself goes on and may come back.
     func dragExited() {
+      dragTracker.recordExit(from: ObjectIdentifier(self))
       dropCache.removeAll()
       endSpringLoading()
     }
 
-    /// Forgets the drag's tokens and cached answers and closes spring-loaded elements.
-    func endDrag() {
+    /// Ends the drag: forgets its tokens and cached answers, closes spring-loaded elements, and
+    /// ends the session.
+    ///
+    /// - Returns: The session's elements and outcome, once for a drag that began.
+    @discardableResult func endDrag() -> OutlineDragEnd<ID>? {
       draggedIDsByToken.removeAll()
       dropCache.removeAll()
       endSpringLoading()
+      return dragTracker.end()
     }
 
     // MARK: Spring-loading
@@ -646,13 +667,22 @@
       _ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?,
       proposedChildIndex index: Int
     ) -> NSDragOperation {
-      let ids = draggedIDs(on: info.draggingPasteboard)
-      guard !ids.isEmpty else { return [] }
+      validateDrop(
+        of: draggedIDs(on: info.draggingPasteboard), onto: item, childIndex: index,
+        copying: Self.isCopyRequested(by: info))
+    }
+
+    /// Answers AppKit's proposed position for dragged elements of this outline: follows it with
+    /// spring-loading, moves the drop to a target the host redirected to, and records for the
+    /// session whether the drop is allowed here.
+    func validateDrop(
+      of ids: [ID], onto item: Any?, childIndex index: Int, copying: Bool = false
+    ) -> NSDragOperation {
+      guard !ids.isEmpty, let outlineView else { return [] }
       updateSpringLoading(hovering: item, childIndex: index)
-      guard
-        let drop = resolveDrop(
-          of: ids, onto: item, childIndex: index, copying: Self.isCopyRequested(by: info))
-      else { return [] }
+      let drop = resolveDrop(of: ids, onto: item, childIndex: index, copying: copying)
+      dragTracker.recordProposal(allowed: drop != nil, at: ObjectIdentifier(self))
+      guard let drop else { return [] }
       if drop.proposal.target != target(item: item, childIndex: index) {
         outlineView.setDropItem(
           drop.proposal.target.parent.map(box(for:)),
@@ -703,8 +733,13 @@
     ) -> Bool {
       guard let drop = renderer?.behavior.drop,
         let resolved = resolveDrop(of: ids, onto: item, childIndex: childIndex, copying: copying)
-      else { return false }
-      return drop.perform(resolved.proposal, resolved.operation)
+      else {
+        dragTracker.recordDrop(performed: false, operation: copying ? .copy : .move)
+        return false
+      }
+      let performed = drop.perform(resolved.proposal, resolved.operation)
+      dragTracker.recordDrop(performed: performed, operation: resolved.operation)
+      return performed
     }
 
     private func target(item: Any?, childIndex: Int) -> OutlineDropTarget<ID> {

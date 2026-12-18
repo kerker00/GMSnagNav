@@ -91,13 +91,18 @@ previews turn out large, they may move to their own minor release.
 **D2 — One summary preview per drag.** The host draws a single image for the whole drag from
 the dragged identifiers, for example "3 files":
 `outlineDragPreview { ids in … }`. When the host returns `nil`, the native per-row snapshots
-stay. Platform notes:
-- macOS: set the first dragging item's image to the summary and hide the others in
-  `draggingSession(_:willBeginAt:forItems:)`; check the stacking formation looks right.
-- iOS: the lift preview stays native per cell; the preview *during* the drag is the summary on
-  the first item, the other items get an empty preview. The system's count badge stays.
-- Items added to a running drag on iOS (`itemsForAddingTo`) need the summary rebuilt or kept;
-  to settle in the prototype.
+stay. A prototype on 2026-12-18 rendered a SwiftUI summary with `ImageRenderer` and was
+approved by the owner on a Mac and a physical iPad, including its animations:
+- macOS: in `outlineView(_:draggingSession:willBeginAt:forItems:)`, set the formation to
+  `.none`, give the first dragging item the summary at the pointer with
+  `setDraggingFrame(_:contents:)`, and hide the others with an empty `imageComponentsProvider`.
+- iOS: the lift shows the native cell, then the drag morphs into the summary set as the first
+  item's `previewProvider`. Items added during the drag (`itemsForAddingTo`) get an empty
+  preview, and the first item's provider is replaced so the summary shows the new count.
+
+Still to check during implementation: a drag of several rows on macOS (the demo and Setzkit use
+single selection, so the demo needs multiple selection to show it), and SwiftUI-menu rows on
+iOS, which drag through `.onDrag` and need its `preview` parameter instead.
 
 **D3 — One callback with an event enum.** `onOutlineDrag { event in … }` with
 `.began(ids)` and `.ended(ids, outcome)`. Exactly one `.ended` for every `.began`.
@@ -143,8 +148,8 @@ part of the hover state. Confirmed on 2026-12-18 (see above).
 ## Order
 
 1. Tests that pin today's behavior, including the suspected macOS hover gap (D7).
-2. Prototypes, not committed: drag signals of SwiftUI-menu rows on iOS (D5, done 2026-12-18)
-   and summary previews on both platforms (D2).
+2. Prototypes, not committed: drag signals of SwiftUI-menu rows on iOS (D5) and summary
+   previews on both platforms (D2), both done 2026-12-18.
 3. Owned deferred effects (ARCH-001, D6): drag, rename restart, reveal.
 4. Session and hover-state model on both platforms, without public API; all existing drag tests
    stay green.

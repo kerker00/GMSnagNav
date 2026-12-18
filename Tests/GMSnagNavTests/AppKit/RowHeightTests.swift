@@ -15,6 +15,8 @@
       var accessory: ((TestItem) -> AnyView?)?
       var subtitle: (TestItem) -> String? = { _ in nil }
       var wraps = false
+      /// Whether the host names its rows' content key.
+      var usesContentKey = false
     }
 
     let host = Host()
@@ -42,6 +44,11 @@
       var behavior = OutlineBehavior<TestItem>()
       behavior.rowSizing = host.sizing
       behavior.rowAccessory = host.accessory
+      if host.usesContentKey {
+        behavior.rowContentKey = { [$0.id, host.subtitle($0)] }
+      }
+      behavior = behavior.resolvingRowSizingAndAccessories(
+        in: OutlineTree(host.roots, children: \.children))
       coordinator.update(
         with: AppKitOutlineRenderer(
           tree: OutlineTree(host.roots, children: \.children),
@@ -121,6 +128,59 @@
       update()
       #expect(height(0) == 50)
       #expect(height(1) == outlineView.rowHeight + outlineView.intercellSpacing.height)
+    }
+
+    @Test func unchangedRowsWithAContentKeyAreNotMeasuredAgain() {
+      host.sizing = { _ in .content(minimumHeight: 30) }
+      host.subtitle = { $0.id == "detail" ? "Customer A" : nil }
+      host.usesContentKey = true
+      update()
+      let measured = coordinator.measurementCount
+      #expect(measured >= 3)
+      // The host's view updates for reasons of its own: nothing in the outline changed.
+      update()
+      update()
+      #expect(coordinator.measurementCount == measured)
+    }
+
+    @Test func aChangedContentKeyMeasuresOnlyItsRow() {
+      host.sizing = { _ in .content(minimumHeight: 30) }
+      host.usesContentKey = true
+      update()
+      let single = height(1)
+      let measured = coordinator.measurementCount
+      host.subtitle = { $0.id == "detail" ? "Customer A" : nil }
+      update()
+      #expect(coordinator.measurementCount == measured + 1)
+      #expect(height(1) > single, "the new subtitle makes the row taller")
+    }
+
+    @Test func widthAndRowSizeStillMeasureRowsWithAContentKey() {
+      host.sizing = { _ in .content(minimumHeight: 44) }
+      host.subtitle = { _ in "Customer A › Notes" }
+      host.wraps = true
+      host.usesContentKey = true
+      update()
+      let narrow = height(2)
+      window.setContentSize(CGSize(width: 600, height: 400))
+      outlineView.frame.size.width = 600
+      outlineView.tableColumns[0].width = 600
+      outlineView.layoutSubtreeIfNeeded()
+      outlineView.layoutSubtreeIfNeeded()
+      #expect(height(2) < narrow, "measured again after the width changed (\(height(2)))")
+
+      let measured = coordinator.measurementCount
+      outlineView.rowSizeStyle = .large
+      update()
+      #expect(coordinator.measurementCount > measured, "a larger row size measures rows again")
+    }
+
+    @Test func rowsWithoutAContentKeyAreMeasuredOnEveryUpdate() {
+      host.sizing = { _ in .content(minimumHeight: 30) }
+      update()
+      let measured = coordinator.measurementCount
+      update()
+      #expect(coordinator.measurementCount == measured + 3)
     }
   }
 #endif

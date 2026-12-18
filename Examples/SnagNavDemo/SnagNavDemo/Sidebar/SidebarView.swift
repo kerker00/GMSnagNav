@@ -43,6 +43,10 @@ struct SidebarView: View {
   @State private var infoItem: LibraryItem.ID?
   /// When pull to refresh last finished, shown below the outline on iOS.
   @State private var lastRefresh: Date?
+  /// iOS: whether the user is picking rows for Move and Delete, like Select in the Files app.
+  @State private var isEditing = false
+  /// The rows picked while editing.
+  @State private var picked: Set<LibraryItem.ID> = []
   /// The folders open as levels of their own in a compact width, outermost first.
   @State private var drillDownPath: [LibraryItem.ID] = []
 
@@ -92,18 +96,22 @@ struct SidebarView: View {
       }
       #if os(iOS)
         .toolbar {
-          ToolbarItemGroup {
-            Menu {
-              optionsMenuContent
-            } label: {
-              Label("Outline", systemImage: "list.bullet.indent")
-            }
-            Menu {
-              addMenuContent
-            } label: {
-              Label("Add", systemImage: "plus")
+          ToolbarItem { selectButton }
+          if !isEditing {
+            ToolbarItemGroup {
+              Menu {
+                optionsMenuContent
+              } label: {
+                Label("Outline", systemImage: "list.bullet.indent")
+              }
+              Menu {
+                addMenuContent
+              } label: {
+                Label("Add", systemImage: "plus")
+              }
             }
           }
+          editingBar
         }
       #endif
       .alert(
@@ -154,6 +162,36 @@ struct SidebarView: View {
     guard let lastRefresh else { return versionText }
     return "\(versionText) · Updated \(lastRefresh.formatted(date: .omitted, time: .shortened))"
   }
+
+  #if os(iOS)
+    /// Starts and ends picking rows; each start begins with nothing picked.
+    private var selectButton: some View {
+      Button(isEditing ? "Done" : "Select") {
+        withAnimation { isEditing.toggle() }
+        picked = []
+      }
+      .accessibilityIdentifier("sidebar-select")
+    }
+
+    /// The actions for the picked rows, at the bottom like in the Files app.
+    @ToolbarContentBuilder private var editingBar: some ToolbarContent {
+      if isEditing {
+        ToolbarItemGroup(placement: .bottomBar) {
+          Menu {
+            OutlineMenuItems(transferMenus(for: picked))
+          } label: {
+            Label("Move", systemImage: "folder")
+          }
+          .disabled(picked.isEmpty)
+          Spacer()
+          Button("Delete", systemImage: "trash", role: .destructive) {
+            requestDelete(Array(picked))
+          }
+          .disabled(picked.isEmpty)
+        }
+      }
+    }
+  #endif
 
   /// Stands in for loading the library again, such as from a server.
   private func refresh() async {
@@ -302,18 +340,32 @@ struct SidebarView: View {
           }
         }
         .toolbar {
-          Menu {
-            Button("New Folder", systemImage: "folder.badge.plus") {
-              add(.folder("New Folder"), near: level.element.id)
+          #if os(iOS)
+            ToolbarItem { selectButton }
+          #endif
+          if !isEditing {
+            ToolbarItem {
+              Menu {
+                Button("New Folder", systemImage: "folder.badge.plus") {
+                  add(.folder("New Folder"), near: level.element.id)
+                }
+                Button("New Document", systemImage: "doc.badge.plus") {
+                  add(.document("New Document"), near: level.element.id)
+                }
+              } label: {
+                Label("Add", systemImage: "plus")
+              }
             }
-            Button("New Document", systemImage: "doc.badge.plus") {
-              add(.document("New Document"), near: level.element.id)
-            }
-          } label: {
-            Label("Add", systemImage: "plus")
           }
         }
+        #if os(iOS)
+          .toolbar { editingBar }
+          // While picking rows, Done ends editing; the way back returns with it.
+          .navigationBarBackButtonHidden(isEditing)
+        #endif
     }
+    // iOS: Select shows a circle in each row; tapping rows picks them for Move and Delete.
+    .outlineEditing(isEditing, selection: $picked)
     .outlineBadge { showsBadges ? badge(for: $0, matches: matches) : nil }
     // "Show Details": documents show their folder below the name and an info button, in rows
     // as tall as their content.

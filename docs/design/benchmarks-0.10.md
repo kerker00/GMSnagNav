@@ -56,9 +56,9 @@ deterministically from a seed, so every run measures the same tree.
 | Shape | Structure | Why |
 |---|---|---|
 | Wide | All elements at the root level | Long sibling lists: insertion indices, pin prefix scans, sibling reversal |
-| Deep | One chain, each element the only child of the one before | Depth: recursion, ancestor paths, reveal. Capped at 10,000 levels, as in the existing deep-diff checks |
+| Deep | Chains, each element the only child of the one before | Depth: recursion, ancestor paths, reveal. A chain is capped at 10,000 levels, as in the existing deep-diff checks; 50,000 elements are five chains |
 | Balanced | Every container has 10 children | Even spread across levels |
-| Folders | Like a file system: about 20 children per folder, 5 levels, a third of the elements are folders | Closest to Setzkit and PreCal |
+| Folders | Like a file system: folders hold 10 to 30 entries, 20 on average; a third of the entries on the first four levels are folders, the fifth level holds only files | Closest to Setzkit and PreCal |
 
 Each shape is measured **mostly collapsed** (only the root level expanded) and **fully
 expanded**. Wide has nothing to expand; Deep fully expanded at 10,000 levels shows 10,000
@@ -97,8 +97,17 @@ A timeout is reported as a timeout, never as a measured time.
 - **L1 and L2:** an opt-in Swift Testing suite in the existing test target. It runs only when
   the environment variable `GMSNAGNAV_BENCHMARK` names the sizes, for example
   `GMSNAGNAV_BENCHMARK=1000,10000`; otherwise every case is skipped, so normal test runs and
-  CI are unaffected. Results go to a JSON file and a summary table in the log. Deep shapes
-  run with a time limit, so a slow case cannot block the run.
+  CI are unaffected. Results go to a JSON file and a summary table in the log. An operation
+  whose warm-up run takes longer than the time limit (10 s by default) is recorded as a
+  timeout and not repeated. The generators are checked by ordinary fast tests that always run.
+
+  ```sh
+  GMSNAGNAV_BENCHMARK=all GMSNAGNAV_BENCHMARK_COMMIT=$(git rev-parse --short HEAD) \
+    swift test -c release -Xswiftc -enable-testing --filter CoreBenchmarks
+  ```
+
+  Further variables: `GMSNAGNAV_BENCHMARK_SHAPES` (for example `folders,deep`),
+  `GMSNAGNAV_BENCHMARK_OUTPUT` (a directory) and `GMSNAGNAV_BENCHMARK_LIMIT` (seconds).
 - **L3:** the demo gets a launch argument such as `-benchmark-library folders:10000` that
   replaces the sample library with a generated one. It is not shown in the demo's menus.
   GMSnagNav marks its update steps with `os_signpost` intervals, which cost nothing while no

@@ -101,9 +101,13 @@ approved by the owner on a Mac and a physical iPad, including its animations:
   item's `previewProvider`. Items added during the drag (`itemsForAddingTo`) get an empty
   preview, and the first item's provider is replaced so the summary shows the new count.
 
-Still to check during implementation: a drag of several rows on macOS (the demo and Setzkit use
-single selection, so the demo needs multiple selection to show it), and SwiftUI-menu rows on
-iOS, which drag through `.onDrag` and need its `preview` parameter instead.
+Checked by the owner on 2026-12-18 with the implementation: a drag of several rows on macOS,
+rows with a native menu on a physical iPad, including rows added during the drag, and rows with
+a SwiftUI menu. Those drag through `.onDrag`, whose `preview` SwiftUI takes with the row, before
+any drag; the outline therefore asks the host for the summary whenever such a row is shown. A
+first version built the preview lazily and fell back to a copy of the row when the host had
+none; with that copy, dragging several rows failed on the iPad. Without a summary these rows now
+use plain `.onDrag`, as before.
 
 **D3 — One callback with an event enum.** `onOutlineDrag { event in … }` with
 `.began(ids)` and `.ended(ids, outcome)`. Exactly one `.ended` for every `.began`.

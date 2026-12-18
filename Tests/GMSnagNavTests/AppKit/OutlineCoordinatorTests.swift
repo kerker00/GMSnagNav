@@ -40,6 +40,7 @@
       var contextMenu: ((Set<String>) -> AnyView)?
       var contextMenuItems: (@MainActor (Set<String>) -> [OutlineMenuItem])?
       var dragEvents: [OutlineDragEvent<String>] = []
+      var dragPreview: (([String]) -> AnyView?)?
     }
 
     let host = Host()
@@ -67,6 +68,7 @@
       behavior.drop = host.drop
       behavior.duplicateIDs = { host.reportedDuplicates.append($0) }
       behavior.dragEvents = { host.dragEvents.append($0) }
+      behavior.dragPreview = host.dragPreview
       behavior.typeSelectText = host.typeSelectText
       behavior.sectionTitle = host.sectionTitle
       behavior.revealsSelection = host.revealsSelection
@@ -1908,6 +1910,26 @@
       coordinator.endDrag()
       #expect(
         host.dragEvents == [.began(ids: ["a"]), .ended(ids: ["a"], outcome: .performed(.move))])
+    }
+
+    @Test func drawsTheHostsSummaryOfADrag() throws {
+      var asked: [[String]] = []
+      host.dragPreview = { ids in
+        asked.append(ids)
+        return AnyView(Text("\(ids.count) Items").frame(width: 120, height: 30))
+      }
+      update()
+      let image = try #require(coordinator.dragSummaryImage(for: ["a", "c"]))
+      #expect(image.size == NSSize(width: 120, height: 30))
+      #expect(asked == [["a", "c"]])
+    }
+
+    @Test func keepsTheRowImagesWithoutASummary() {
+      update()
+      #expect(coordinator.dragSummaryImage(for: ["a"]) == nil)
+      host.dragPreview = { _ in nil }
+      update()
+      #expect(coordinator.dragSummaryImage(for: ["a"]) == nil)
     }
 
     @Test func reportsNothingWithoutADragThatBegan() {

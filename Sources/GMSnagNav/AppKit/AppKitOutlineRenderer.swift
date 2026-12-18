@@ -565,7 +565,50 @@
       _ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
       willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]
     ) {
-      dragBegan(with: draggedItems.compactMap { id(of: $0) })
+      let ids = draggedItems.compactMap { id(of: $0) }
+      dragBegan(with: ids)
+      showDragSummary(for: ids, in: session, at: screenPoint)
+    }
+
+    /// Replaces the images of the dragged rows with the host's summary, shown at the pointer.
+    private func showDragSummary(
+      for ids: [ID], in session: NSDraggingSession, at screenPoint: NSPoint
+    ) {
+      guard let outlineView, let window = outlineView.window,
+        let image = dragSummaryImage(for: ids)
+      else { return }
+      let pointer = outlineView.convert(window.convertPoint(fromScreen: screenPoint), from: nil)
+      let frame = NSRect(
+        x: pointer.x - 16, y: pointer.y - image.size.height / 2,
+        width: image.size.width, height: image.size.height)
+      session.draggingFormation = .none
+      var isFirst = true
+      session.enumerateDraggingItems(
+        options: [], for: outlineView, classes: [NSPasteboardItem.self], searchOptions: [:]
+      ) { item, _, _ in
+        if isFirst {
+          item.setDraggingFrame(frame, contents: image)
+          isFirst = false
+        } else {
+          item.imageComponentsProvider = { [] }
+        }
+      }
+    }
+
+    /// The host's summary of a drag of `ids`, drawn for the outline's window; `nil` without one.
+    func dragSummaryImage(for ids: [ID]) -> NSImage? {
+      guard !ids.isEmpty, let outlineView, let preview = renderer?.behavior.dragPreview?(ids)
+      else { return nil }
+      let scale = outlineView.window?.backingScaleFactor ?? 2
+      let isDark = outlineView.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+      let traits = OutlineDragPreviewImage.Traits(
+        scale: scale, colorScheme: isDark ? .dark : .light, locale: locale,
+        layoutDirection: outlineView.userInterfaceLayoutDirection == .rightToLeft
+          ? .rightToLeft : .leftToRight)
+      guard let image = OutlineDragPreviewImage.render(preview, traits: traits) else { return nil }
+      return NSImage(
+        cgImage: image,
+        size: NSSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale))
     }
 
     func outlineView(

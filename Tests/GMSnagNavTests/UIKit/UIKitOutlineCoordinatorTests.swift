@@ -30,6 +30,7 @@
       var actionTree: (@MainActor () -> OutlineTree<TestItem>)?
       var hierarchyKeyboardShortcuts = true
       var dragEvents: [OutlineDragEvent<String>] = []
+      var dragPreview: (([String]) -> AnyView?)?
     }
 
     let host = Host()
@@ -64,6 +65,7 @@
       behavior.actionTree = host.actionTree
       behavior.hierarchyKeyboardShortcuts = host.hierarchyKeyboardShortcuts
       behavior.dragEvents = { host.dragEvents.append($0) }
+      behavior.dragPreview = host.dragPreview
       let selection: OutlineSelection<String> =
         multipleSelection
         ? .multiple(Binding(get: { host.multiple }, set: { host.multiple = $0 }))
@@ -1227,6 +1229,50 @@
         .collectionView?(collectionView, dragSessionDidEnd: OutlineTestDragSession())
       #expect(
         host.dragEvents == [.began(ids: ["c"]), .ended(ids: ["c"], outcome: .performed(.move))])
+    }
+
+    @Test func previewsTheCurrentDragWithTheHostsSummary() throws {
+      var asked: [[String]] = []
+      host.canDrag = { _ in true }
+      host.dragPreview = { ids in
+        asked.append(ids)
+        return AnyView(Text("\(ids.count) Items").frame(width: 120, height: 30))
+      }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      let provider = try #require(coordinator.dragSummaryPreview())
+      let preview = try #require(provider())
+      #expect(preview.view.bounds.size == CGSize(width: 120, height: 30))
+      #expect(preview.parameters.backgroundColor == .clear)
+      #expect(asked == [["c"]])
+    }
+
+    @Test func keepsTheRowImageWithoutASummary() {
+      host.canDrag = { _ in true }
+      update()
+      _ = coordinator.beginDrag(from: "c")
+      #expect(coordinator.dragSummaryPreview() == nil)
+      host.dragPreview = { _ in nil }
+      update()
+      #expect(coordinator.dragSummaryPreview() == nil)
+    }
+
+    @Test func summarizesWhatADragFromARowWouldCarry() {
+      var asked: [[String]] = []
+      host.canDrag = { _ in true }
+      host.isPinned = { $0.id == "a" }
+      host.multiple = ["a", "a2", "c"]
+      host.expansion = ["a"]
+      host.dragPreview = { ids in
+        asked.append(ids)
+        return AnyView(Text("\(ids.count) Items"))
+      }
+      update(multipleSelection: true)
+      asked = []
+      #expect(coordinator.dragSummary(from: "c") != nil)
+      #expect(coordinator.dragSummary(from: "b") != nil)
+      #expect(coordinator.dragSummary(from: "a") == nil)
+      #expect(asked == [["a2", "c"], ["b"]])
     }
 
     @Test func reportsNothingForALongPressThatOnlyOpenedTheMenu() {

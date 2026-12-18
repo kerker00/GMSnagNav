@@ -467,6 +467,9 @@
       // The row draws its own leading chevron and indentation: UIKit places its outline
       // disclosure on the trailing edge of sidebar lists and does not indent hosted content.
       let canDrag = rowsDragThemselves && renderer.behavior.isDraggable(element)
+      // SwiftUI takes a row's drag preview with the row, before any drag; without one, the row's
+      // own image stays.
+      let dragSummary = canDrag ? self.dragSummary(from: id) : nil
       // A native menu is shown by the collection view; only a SwiftUI menu lives in the row.
       let menu = renderer.behavior.contextMenuItems == nil ? renderer.behavior.contextMenu : nil
       let menuIDs = activatedIDs(for: id)
@@ -513,7 +516,11 @@
         )
         .frame(minHeight: minimumContentHeight)
         .modifier(RowMenu(menu: menu.map { menu in { menu(menuIDs) } }))
-        .modifier(RowDrag(begin: canDrag ? { [weak self] in self?.beginDrag(from: id) } : nil))
+        .modifier(
+          RowDrag(
+            begin: canDrag ? { [weak self] in self?.beginDrag(from: id) } : nil,
+            preview: dragSummary)
+        )
         .background {
           if case .onto(id) = indicator {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -967,19 +974,68 @@
     /// the menu and moving the finger lifts the row out of it — like the Files app. A row that
     /// belongs to a multiple selection drags the whole selection.
     func beginDrag(from id: ID) -> NSItemProvider {
-      var ids =
-        tree.element(id).map { renderer?.behavior.isDraggable($0) == true } == true
-        ? [id] : []
-      if let renderer, !ids.isEmpty, let group = multipleSelection(of: renderer),
-        group.contains(id)
-      {
-        ids = displayedRows.map(\.id).filter { row in
-          group.contains(row) && tree.element(row).map(renderer.behavior.isDraggable) == true
-        }
-      }
       // Not a start yet: SwiftUI asks for the provider also when a long press only shows the menu.
-      dragTracker.prepare(ids)
+      dragTracker.prepare(dragIDs(from: id))
       return dragItemProvider()
+    }
+
+    /// The elements a drag from the row of `id` carries: the row, or the draggable rows of the
+    /// multiple selection it belongs to, in display order.
+    private func dragIDs(from id: ID) -> [ID] {
+      guard let renderer, let element = tree.element(id), renderer.behavior.isDraggable(element)
+      else { return [] }
+      guard let group = multipleSelection(of: renderer), group.contains(id) else { return [id] }
+      return displayedRows.map(\.id).filter { row in
+        group.contains(row) && tree.element(row).map(renderer.behavior.isDraggable) == true
+      }
+    }
+
+    /// The host's summary of a drag from the row of `id`, for rows that drag through SwiftUI.
+    ///
+    /// Built with the row, which is shown anew whenever the selection changes, so it shows what
+    /// a drag from the row would carry.
+    func dragSummary(from id: ID) -> AnyView? {
+      let ids = dragIDs(from: id)
+      guard !ids.isEmpty else { return nil }
+      return renderer?.behavior.dragPreview?(ids)
+    }
+
+    /// A drag preview with the host's summary of the current drag; `nil` without one, which keeps
+    /// UIKit's image of the row.
+    func dragSummaryPreview() -> (() -> UIDragPreview?)? {
+      let ids = currentDragIDs
+      guard !ids.isEmpty, let collectionView, let preview = renderer?.behavior.dragPreview?(ids)
+      else { return nil }
+      let traitCollection = collectionView.traitCollection
+      let traits = OutlineDragPreviewImage.Traits(
+        scale: traitCollection.displayScale,
+        colorScheme: traitCollection.userInterfaceStyle == .dark ? .dark : .light,
+        locale: locale, layoutDirection: layoutDirection,
+        dynamicTypeSize: dynamicTypeSizeOverride
+          ?? DynamicTypeSize(traitCollection.preferredContentSizeCategory))
+      return {
+        guard let image = OutlineDragPreviewImage.render(preview, traits: traits) else {
+          return nil
+        }
+        let view = UIImageView(
+          image: UIImage(cgImage: image, scale: traits.scale, orientation: .up))
+        return UIDragPreview(view: view, parameters: Self.transparentPreviewParameters())
+      }
+    }
+
+    /// Shows a preview as drawn, without a background or a shadow of its bounds.
+    private static func transparentPreviewParameters() -> UIDragPreviewParameters {
+      let parameters = UIDragPreviewParameters()
+      parameters.backgroundColor = .clear
+      parameters.shadowPath = UIBezierPath()
+      return parameters
+    }
+
+    /// A preview that shows nothing, for rows added to a drag the summary already counts.
+    private static func emptyDragPreview() -> UIDragPreview {
+      UIDragPreview(
+        view: UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1)),
+        parameters: transparentPreviewParameters())
     }
 
     /// An item provider marked with this outline's private type.
@@ -1000,7 +1056,10 @@
       at indexPath: IndexPath
     ) -> [UIDragItem] {
       guard let id = draggableID(at: indexPath) else { return [] }
-      return [UIDragItem(itemProvider: beginDrag(from: id))]
+      let item = UIDragItem(itemProvider: beginDrag(from: id))
+      // The lift shows the row; once the finger moves, the drag turns into the summary.
+      if let summary = dragSummaryPreview() { item.previewProvider = summary }
+      return [item]
     }
 
     func collectionView(
@@ -1009,7 +1068,13 @@
     ) -> [UIDragItem] {
       guard let id = draggableID(at: indexPath), !currentDragIDs.contains(id) else { return [] }
       dragTracker.add([id])
-      return [UIDragItem(itemProvider: dragItemProvider())]
+      let item = UIDragItem(itemProvider: dragItemProvider())
+      // The summary on the first item counts the added row; the row adds no image of its own.
+      if let summary = dragSummaryPreview() {
+        item.previewProvider = { Self.emptyDragPreview() }
+        session.items.first?.previewProvider = summary
+      }
+      return [item]
     }
 
     func collectionView(
@@ -1467,9 +1532,17 @@
   /// Lets a hosted row be dragged; the drag starts from the same view as the row's context menu.
   private struct RowDrag: ViewModifier {
     let begin: (() -> NSItemProvider?)?
+    /// The host's summary of a drag from the row; `nil` keeps the row's own image.
+    let preview: AnyView?
 
     func body(content: Content) -> some View {
-      if let begin {
+      if let begin, let preview {
+        content.wholeRowShape().onDrag {
+          begin() ?? NSItemProvider()
+        } preview: {
+          preview
+        }
+      } else if let begin {
         content.wholeRowShape().onDrag { begin() ?? NSItemProvider() }
       } else {
         content

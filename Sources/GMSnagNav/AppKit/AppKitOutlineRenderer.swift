@@ -177,6 +177,9 @@
     func update(
       with renderer: Renderer, locale: Locale = .current, layoutDirection: LayoutDirection? = nil
     ) {
+      let interval = outlineSignposter.beginInterval(
+        "Update", id: outlineSignposter.makeSignpostID(), "\(renderer.tree.count) elements")
+      defer { outlineSignposter.endInterval("Update", interval) }
       var renderer = renderer
       renderer.behavior.renaming?.ownership = renameOwnership
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
@@ -320,6 +323,9 @@
     private func applyStructure(
       from oldTree: OutlineTree<Element>, to outlineView: NSOutlineView, reloading: Bool = false
     ) {
+      let interval = outlineSignposter.beginInterval(
+        "Structure", id: outlineSignposter.makeSignpostID())
+      defer { outlineSignposter.endInterval("Structure", interval) }
       guard hasLoaded, !reloading else {
         hasLoaded = true
         outlineView.reloadData()
@@ -329,6 +335,7 @@
       let changes = tree.changes(from: oldTree, loaded: loaded)
       guard !changes.isEmpty else { return }
       guard changes.count <= Self.maximumAnimatedChanges else {
+        outlineSignposter.emitEvent("Reload all rows", "\(changes.count) changes")
         outlineView.reloadData()
         return
       }
@@ -726,6 +733,9 @@
     func validateDrop(
       of ids: [ID], onto item: Any?, childIndex index: Int, copying: Bool = false
     ) -> NSDragOperation {
+      let interval = outlineSignposter.beginInterval(
+        "Drop hover", id: outlineSignposter.makeSignpostID())
+      defer { outlineSignposter.endInterval("Drop hover", interval) }
       guard !ids.isEmpty, let outlineView else { return [] }
       updateSpringLoading(hovering: item, childIndex: index)
       let drop = resolveDrop(of: ids, onto: item, childIndex: index, copying: copying)
@@ -768,10 +778,14 @@
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
       let target = target(item: item, childIndex: childIndex)
       return dropCache.resolution(for: ids, target: target, isCopyRequested: copying) {
-        drop.resolve(
-          draggedIDs: ids, target: target, tree: tree,
-          expanded: renderer.expansion.union(springLoaded), isCopyRequested: copying,
-          isPinned: renderer.behavior.isPinned)
+        outlineSignposter.withIntervalSignpost(
+          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
+        ) {
+          drop.resolve(
+            draggedIDs: ids, target: target, tree: tree,
+            expanded: renderer.expansion.union(springLoaded), isCopyRequested: copying,
+            isPinned: renderer.behavior.isPinned)
+        }
       }
     }
 

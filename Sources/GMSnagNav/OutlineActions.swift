@@ -81,6 +81,9 @@ public struct OutlineActions<Element: Identifiable> where Element.ID: Sendable {
     onCompletion: @escaping (OutlineActionResult<ID>) -> Void = { _ in },
     title: (Element) -> String
   ) -> [OutlineMenuItem] {
+    let interval = outlineSignposter.beginInterval(
+      "Destination menu", id: outlineSignposter.makeSignpostID())
+    defer { outlineSignposter.endInterval("Destination menu", interval) }
     let tree = currentTree()
     let captured = tree.normalizedSources(Array(sources))
     let missingSources = sources.isEmpty || !sources.allSatisfy(tree.contains)

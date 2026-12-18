@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Signposts for Instruments: GMSnagNav marks its body pass, renderer updates, row diffs and
+  snapshots, drag hovers and drop validation, and destination menus as intervals in the
+  subsystem `net.grafixmafia.GMSnagNav`, category `Outline`. They cost next to nothing while
+  no one records, and let a host see how much of a slow update is the outline's work.
+
 ## [0.9.0] - 2026-12-18
 
 Drag sessions and summary previews. Apps learn when the user starts and stops dragging rows and

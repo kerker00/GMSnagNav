@@ -171,6 +171,9 @@
       with renderer: Renderer, layoutDirection: LayoutDirection = .leftToRight,
       dynamicTypeSize: DynamicTypeSize = .large, locale: Locale = .current
     ) {
+      let interval = outlineSignposter.beginInterval(
+        "Update", id: outlineSignposter.makeSignpostID(), "\(renderer.tree.count) elements")
+      defer { outlineSignposter.endInterval("Update", interval) }
       var renderer = renderer
       renderer.behavior.renaming?.ownership = renameOwnership
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
@@ -234,8 +237,12 @@
       let applied = dataSource.snapshot(for: 0)
       let expansionChanged = Set(applied.items.filter { applied.isExpanded($0) }) != expanded
       if !hasLoaded || !tree.hasSameStructure(as: oldTree) || expansionChanged {
-        dataSource.apply(
-          sectionSnapshot(expanded: expanded), to: 0, animatingDifferences: hasLoaded)
+        outlineSignposter.withIntervalSignpost(
+          "Snapshot", id: outlineSignposter.makeSignpostID()
+        ) {
+          dataSource.apply(
+            sectionSnapshot(expanded: expanded), to: 0, animatingDifferences: hasLoaded)
+        }
       }
       hasLoaded = true
       synchronizeSpringLoading()
@@ -1143,6 +1150,9 @@
       _ collectionView: UICollectionView, dropSessionDidUpdate session: UIDropSession,
       withDestinationIndexPath destinationIndexPath: IndexPath?
     ) -> UICollectionViewDropProposal {
+      let interval = outlineSignposter.beginInterval(
+        "Drop hover", id: outlineSignposter.makeSignpostID())
+      defer { outlineSignposter.endInterval("Drop hover", interval) }
       pendingTarget = nil
       guard renderer?.behavior.drop != nil else {
         dragTracker.recordProposal(allowed: false, at: ObjectIdentifier(self))
@@ -1185,9 +1195,13 @@
     ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
       return dropCache.resolution(for: ids, target: target) {
-        drop.resolve(
-          draggedIDs: ids, target: target, tree: tree, expanded: displayedExpansion,
-          isPinned: renderer.behavior.isPinned)
+        outlineSignposter.withIntervalSignpost(
+          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
+        ) {
+          drop.resolve(
+            draggedIDs: ids, target: target, tree: tree, expanded: displayedExpansion,
+            isPinned: renderer.behavior.isPinned)
+        }
       }
     }
 
@@ -1357,6 +1371,9 @@
     /// Records the frames of the first `count` rows before UIKit starts previewing insertions.
     private func captureRowFrames(count: Int) -> [CGRect] {
       guard let collectionView else { return [] }
+      let interval = outlineSignposter.beginInterval(
+        "Row frames", id: outlineSignposter.makeSignpostID(), "\(count) rows")
+      defer { outlineSignposter.endInterval("Row frames", interval) }
       let frames = (0..<count).map { item in
         collectionView.layoutAttributesForItem(at: IndexPath(item: item, section: 0))?.frame
           ?? .zero

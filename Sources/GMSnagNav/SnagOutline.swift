@@ -140,10 +140,7 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
 
   /// The content and behavior of the view.
   public var body: some View {
-    let tree = OutlineTree(data, children: children)
-    let behavior = behavior.resolvingBadges(in: tree).resolvingPinnedRows(in: tree)
-      .resolvingRowSizingAndAccessories(in: tree)
-      .observingHierarchy(in: tree)
+    let (tree, behavior) = resolvedTreeAndBehavior()
     #if os(macOS)
       AppKitOutlineRenderer(
         tree: tree,
@@ -192,6 +189,19 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
         }
       }
     #endif
+  }
+}
+
+extension SnagOutline {
+  /// Indexes the host's tree and resolves the behavior's per-element values against it.
+  private func resolvedTreeAndBehavior() -> (OutlineTree<Element>, OutlineBehavior<Element>) {
+    let interval = outlineSignposter.beginInterval("Body", id: outlineSignposter.makeSignpostID())
+    let tree = OutlineTree(data, children: children)
+    let behavior = behavior.resolvingBadges(in: tree).resolvingPinnedRows(in: tree)
+      .resolvingRowSizingAndAccessories(in: tree)
+      .observingHierarchy(in: tree)
+    outlineSignposter.endInterval("Body", interval, "\(tree.count) elements")
+    return (tree, behavior)
   }
 }
 

@@ -46,6 +46,8 @@ struct SidebarView: View {
   @AppStorage("largeRows") private var largeRows = false
   @AppStorage("multipleSelection") private var multipleSelection = false
   @AppStorage("summaryDragPreview") private var summaryDragPreview = true
+  /// The latest drag of rows, shown at the bottom of the sidebar.
+  @State private var dragEvent: OutlineDragEvent<LibraryItem.ID>?
   /// The item whose information the row's info button shows.
   @State private var infoItem: LibraryItem.ID?
   /// When pull to refresh last finished, shown below the outline on iOS.
@@ -145,11 +147,18 @@ struct SidebarView: View {
         Text("A real app would open the document here.")
       }
       .deleteConfirmation(pending: $pendingDeletion, delete: delete)
+      // The end of a drag stays visible for a moment, then the bar shows the version again.
+      .task(id: dragEvent) {
+        guard case .ended = dragEvent, (try? await Task.sleep(for: .seconds(3))) != nil else {
+          return
+        }
+        dragEvent = nil
+      }
       #if os(macOS)
         .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar }
       #else
         .safeAreaInset(edge: .bottom) {
-          Text(footerText)
+          Text(dragStatus ?? footerText)
           .font(.footnote)
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity)
@@ -176,6 +185,28 @@ struct SidebarView: View {
   }
 
   private var versionText: String { "GMSnagNav \(GMSnagNav.version)" }
+
+  /// What the latest drag of rows did, while the bar shows it.
+  private var dragStatus: String? {
+    switch dragEvent {
+    case nil:
+      nil
+    case .began(let ids):
+      "Dragging \(Self.count(ids))"
+    case .ended(let ids, .performed(.move)):
+      "Moved \(Self.count(ids))"
+    case .ended(let ids, .performed(.copy)):
+      "Copied \(Self.count(ids))"
+    case .ended(_, .rejected):
+      "Drop Rejected"
+    case .ended(_, .notDropped):
+      "Not Dropped"
+    }
+  }
+
+  private static func count(_ ids: [LibraryItem.ID]) -> String {
+    ids.count == 1 ? "1 Item" : "\(ids.count) Items"
+  }
 
   private var footerText: String {
     guard let lastRefresh else { return versionText }
@@ -276,7 +307,7 @@ struct SidebarView: View {
           .accessibilityLabel("Delete")
 
           Spacer()
-          Text(versionText)
+          Text(dragStatus ?? versionText)
             .font(.caption)
             .foregroundStyle(.secondary)
           Spacer()
@@ -439,6 +470,8 @@ struct SidebarView: View {
       .outlineDragPreview { ids in
         summaryDragPreview ? DragSummary(items: ids.compactMap(library.item)) : nil
       }
+      // The bar at the bottom shows what the latest drag did.
+      .onOutlineDrag { event in dragEvent = event }
       .outlineReorderable { _ in !isSearching }
       .outlineHierarchyMovable { _ in !isSearching }
       .outlinePinned { library.isPinned($0.id) }

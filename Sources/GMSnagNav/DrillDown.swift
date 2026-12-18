@@ -240,18 +240,3 @@ struct OutlineLevelPresentation<ID: Hashable> {
     }
   }
 #endif
-
-/// The drag in progress, shared by the levels of a drill-down stack: a container that opens
-/// while the user drags pushes a level whose list must accept the rows dragged from the level
-/// below.
-@MainActor
-final class OutlineDragContext<ID: Hashable> {
-  /// The private type that marks rows dragged from this outline.
-  ///
-  /// Unique per outline, so drops can recognize their own drags synchronously. Visible only
-  /// within this process, it needs no declaration in the app's Info.plist and never leaves the
-  /// app.
-  let rowType = "io.github.kerker00.gmsnagnav.outline-row.\(UUID().uuidString)"
-  /// The elements of the drag that is in progress, recorded when it begins.
-  var ids: [ID] = []
-}

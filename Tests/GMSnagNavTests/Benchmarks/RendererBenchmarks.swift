@@ -229,20 +229,26 @@ struct BenchmarkHover {
 #if os(macOS)
   import AppKit
 
-  /// The AppKit renderer with a window-less `NSOutlineView`, as the coordinator tests use it.
+  /// The AppKit renderer with a window-less `NSOutlineView` in a sidebar-sized scroll view.
+  ///
+  /// Without the scroll view, the outline view would treat every row as visible and create a
+  /// cell for each, which no app on screen does.
   @MainActor
   final class AppKitBenchmarkDriver: BenchmarkDriver {
     static let layer = "L2-appkit"
 
     let host: BenchmarkHost
-    let outlineView = SnagOutlineView()
+    let scrollView = NSScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
+    let outlineView = SnagOutlineView(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
     let coordinator = OutlineCoordinator<BenchmarkElement, Text>()
 
     init(host: BenchmarkHost) {
       self.host = host
       let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("column"))
+      column.width = 300
       outlineView.addTableColumn(column)
       outlineView.outlineTableColumn = column
+      scrollView.documentView = outlineView
       coordinator.attach(to: outlineView)
     }
 

@@ -41,6 +41,8 @@ struct SidebarView: View {
   @AppStorage("largeRows") private var largeRows = false
   /// The item whose information the row's info button shows.
   @State private var infoItem: LibraryItem.ID?
+  /// The folders open as levels of their own in a compact width, outermost first.
+  @State private var drillDownPath: [LibraryItem.ID] = []
 
   var body: some View {
     outline
@@ -271,6 +273,30 @@ struct SidebarView: View {
         systemImage: library.isPinned(item.id) ? "pin.fill" : item.systemImage
       )
       .accessibilityIdentifier("sidebar-row-\(item.name)")
+    }
+    // iPhone: one folder at a time, like the Files app; each folder gets its own title and +.
+    .outlineDrillDown(path: $drillDownPath) { level in
+      level
+        .navigationTitle(level.element.name)
+        .overlay {
+          if level.isEmpty {
+            ContentUnavailableView(
+              "Empty Folder", systemImage: "folder",
+              description: Text("Use + to add a folder or document."))
+          }
+        }
+        .toolbar {
+          Menu {
+            Button("New Folder", systemImage: "folder.badge.plus") {
+              add(.folder("New Folder"), near: level.element.id)
+            }
+            Button("New Document", systemImage: "doc.badge.plus") {
+              add(.document("New Document"), near: level.element.id)
+            }
+          } label: {
+            Label("Add", systemImage: "plus")
+          }
+        }
     }
     .outlineBadge { showsBadges ? badge(for: $0, matches: matches) : nil }
     // "Show Details": documents show their folder below the name and an info button, in rows

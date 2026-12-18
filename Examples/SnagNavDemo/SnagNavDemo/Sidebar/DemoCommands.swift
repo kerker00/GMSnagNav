@@ -27,6 +27,7 @@ struct DemoCommands: Commands {
   @AppStorage("showsDetails") private var showsDetails = false
   @AppStorage("largeRows") private var largeRows = false
   @AppStorage("multipleSelection") private var multipleSelection = false
+  @AppStorage("summaryDragPreview") private var summaryDragPreview = true
 
   var body: some Commands {
     // "Show Sidebar" and "Hide Sidebar" in the View menu.
@@ -61,6 +62,7 @@ struct DemoCommands: Commands {
       Toggle("Pin Leading Rows", isOn: actions?.pinsLeadingRows ?? .constant(false))
         .disabled(actions == nil)
       Toggle("Multiple Selection", isOn: $multipleSelection)
+      Toggle("Summary Drag Preview", isOn: $summaryDragPreview)
       Picker("Outline Style", selection: $style) {
         ForEach(DemoOutlineStyle.allCases) { Text($0.title).tag($0) }
       }

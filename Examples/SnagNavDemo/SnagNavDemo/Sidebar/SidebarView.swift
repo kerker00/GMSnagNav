@@ -45,6 +45,7 @@ struct SidebarView: View {
   @AppStorage("showsDetails") private var showsDetails = false
   @AppStorage("largeRows") private var largeRows = false
   @AppStorage("multipleSelection") private var multipleSelection = false
+  @AppStorage("summaryDragPreview") private var summaryDragPreview = true
   /// The item whose information the row's info button shows.
   @State private var infoItem: LibraryItem.ID?
   /// When pull to refresh last finished, shown below the outline on iOS.
@@ -229,6 +230,7 @@ struct SidebarView: View {
     Toggle("Show Details", isOn: $showsDetails)
     Toggle("Pin Leading Rows", isOn: $library.pinsLeadingRows)
     Toggle("Multiple Selection", isOn: $multipleSelection)
+    Toggle("Summary Drag Preview", isOn: $summaryDragPreview)
     Divider()
     Picker("Style", selection: $style) {
       ForEach(DemoOutlineStyle.allCases) { Text($0.title).tag($0) }
@@ -433,6 +435,10 @@ struct SidebarView: View {
       .outlineStyle(style.outlineStyle)
       .outlineIndentation(indentationStep.width)
       .outlineDraggable { _ in !isSearching }
+      // One image for the whole drag, such as "3 Items", instead of an image of every row.
+      .outlineDragPreview { ids in
+        summaryDragPreview ? DragSummary(items: ids.compactMap(library.item)) : nil
+      }
       .outlineReorderable { _ in !isSearching }
       .outlineHierarchyMovable { _ in !isSearching }
       .outlinePinned { library.isPinned($0.id) }

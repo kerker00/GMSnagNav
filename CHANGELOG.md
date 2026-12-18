@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `outlineRowSizing(contentKey:_:)`: names what the content of content-sized rows depends on.
+  On macOS, a row is then measured again only when its key, the column width, the row size, the
+  locale or its renaming state changes. The demo uses it for "Show Details".
+
+### Performance
+
+- macOS: content-sized rows with a content key are no longer measured again on every update of
+  the view around the outline. Measuring lays out each row off screen; in a host app this cost
+  roughly 25–40 ms on the main actor per update for a few dozen rows. Rows without a key keep
+  the previous behavior.
+
 ## [0.7.0] - 2026-12-18
 
 iPhone navigation: one level at a time in a compact width, like the Files app, with pull to

@@ -70,6 +70,7 @@ rows to their new place.
 
 - ``OutlineRowSizing``
 - ``SnagOutline/outlineRowSizing(_:)``
+- ``SnagOutline/outlineRowSizing(contentKey:_:)``
 - ``SnagOutline/outlineRowAccessory(_:)``
 - <doc:RowDetails>
 

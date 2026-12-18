@@ -41,6 +41,21 @@ whole row. On macOS the outline measures such rows again when their content, the
 or the sidebar row size changes; other rows are not measured. On iOS the list sizes cells
 itself; the minimum includes the cell's vertical margins.
 
+On macOS, the outline cannot compare row content itself. Without help, it measures every
+content-sized row again whenever the view around the outline updates, even when nothing in the
+outline changed. In large outlines, or views that update often, name what the content depends
+on with ``SnagOutline/outlineRowSizing(contentKey:_:)``:
+
+```swift
+.outlineRowSizing(contentKey: { file in [file.name, file.folderName] }) { file in
+  file.folderName == nil ? .native : .content(minimumHeight: 44)
+}
+```
+
+A row is then measured again only when its key, the column width, the row size, the locale or
+its renaming state changes. Include everything that can change the row's height, such as a
+subtitle or a badge's text; a key that misses something keeps an outdated height.
+
 ### Accessories
 
 ``SnagOutline/outlineRowAccessory(_:)`` adds native controls at the trailing edge of a row,

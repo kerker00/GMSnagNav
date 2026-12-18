@@ -788,9 +788,13 @@
 
     // MARK: Row heights
 
-    /// The measured heights of content-sized rows, with the width they were measured for.
+    /// The measured heights of content-sized rows, with the width, row size and content key they
+    /// were measured for.
     private var contentHeights:
-      [ID: (width: CGFloat, style: NSTableView.RowSizeStyle, height: CGFloat)] = [:]
+      [ID: (width: CGFloat, style: NSTableView.RowSizeStyle, key: AnyHashable?, height: CGFloat)] =
+        [:]
+    /// How many times rows were measured, for tests.
+    private(set) var measurementCount = 0
     /// The width each content-sized row's cell reported last.
     private var contentWidths: [ID: CGFloat] = [:]
     /// Measures row content off screen.
@@ -818,12 +822,15 @@
     {
       let width = contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView)
       let style = outlineView.effectiveRowSizeStyle
+      let key = contentKey(of: id)
       let measured: CGFloat
-      if let cached = contentHeights[id], cached.width == width, cached.style == style {
+      if let cached = contentHeights[id], cached.width == width, cached.style == style,
+        cached.key == key
+      {
         measured = cached.height
       } else {
         measured = measure(id, width: width, style: style)
-        contentHeights[id] = (width, style, measured)
+        contentHeights[id] = (width, style, key, measured)
       }
       return max(minimum - outlineView.intercellSpacing.height, measured, 1)
     }
@@ -835,8 +842,23 @@
       return max(40, width - (level + 1) * outlineView.indentationPerLevel - 8)
     }
 
+    /// What a row's measured content depends on: the host's key and the outline's own state of
+    /// the row. `nil` without a host key, when only measuring tells whether the content changed.
+    private func contentKey(of id: ID) -> AnyHashable? {
+      guard let renderer, let element = tree.element(id),
+        let hostKey = renderer.behavior.rowContentKey?(element) ?? nil
+      else { return nil }
+      return AnyHashable(
+        MeasuredContentKey(
+          host: hostKey,
+          isRenaming: renderer.behavior.renaming?.renaming.wrappedValue == id,
+          sectionTitle: renderer.behavior.sectionTitle(of: id, in: tree),
+          locale: locale.identifier))
+    }
+
     private func measure(_ id: ID, width: CGFloat, style: NSTableView.RowSizeStyle) -> CGFloat {
       guard let content = rowContent(for: id) else { return 0 }
+      measurementCount += 1
       sizingHost.rootView = AnyView(
         HostingCellView.decorated(
           AnyView(content.id(id)), fontSize: HostingCellView.fontSize(for: style), emphasized: false
@@ -854,7 +876,8 @@
     }
 
     /// Measures the loaded content-sized rows again after an update, whose content may have
-    /// changed, and lets AppKit lay out the ones whose height differs.
+    /// changed, and lets AppKit lay out the ones whose height differs. Rows with a content key
+    /// keep their height while the key, width and row size are unchanged.
     private func remeasureContentRows() {
       contentHeights = contentHeights.filter { tree.contains($0.key) }
       contentWidths = contentWidths.filter { tree.contains($0.key) }
@@ -867,7 +890,8 @@
           continue
         }
         let before = contentHeights[id]?.height
-        contentHeights[id] = nil
+        // Without a key, only measuring tells whether the content changed.
+        if contentHeights[id]?.key == nil { contentHeights[id] = nil }
         _ = contentHeight(of: id, minimum: minimum, in: outlineView)
         if contentHeights[id]?.height != before { changed.append(id) }
       }
@@ -1246,5 +1270,12 @@
       case .copy: .copy
       }
     }
+  }
+  /// The parts a measured row height depends on, when the host names its content's key.
+  private struct MeasuredContentKey: Hashable {
+    let host: AnyHashable
+    let isRenaming: Bool
+    let sectionTitle: String?
+    let locale: String
   }
 #endif

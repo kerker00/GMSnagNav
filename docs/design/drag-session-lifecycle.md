@@ -49,8 +49,10 @@ The end on iOS is the end of the **drop** session as this collection view sees i
 
 - A drag that ends where no outline view takes part may leave the drag state behind until the
   next drag starts.
-- The SwiftUI `.onDrag` path has **no end signal at all**: SwiftUI reports neither the drag's
-  start as a session nor its end.
+- The SwiftUI `.onDrag` path has **no end signal of its own**: SwiftUI reports neither the
+  drag's start as a session nor its end (before iOS 27). The prototype showed that the drop
+  side's end arrives instead (D5). SwiftUI also asks for the drag's items as soon as the long
+  press opens the menu, before anything is dragged, so `beginDrag(from:)` is no start signal.
 - With drill-down levels, several collection views see the same drag. Each clears the shared
   state on its own end; nothing guarantees that the end is reported once.
 
@@ -62,15 +64,19 @@ package customizes neither.
 
 ## What 0.9.0 needs underneath (ARCH-002)
 
-1. **One session object per drag**, created where the drag begins and owned by the outline
-   (shared by drill-down levels): the dragged identifiers in order, the source operation and
-   copy state, a generation, and whether the end was reported.
+1. **One session object per drag**, owned by the outline (shared by drill-down levels): the
+   dragged identifiers in order, the source operation and copy state, a generation, and whether
+   the end was reported. On macOS it starts when AppKit begins the dragging session. On iOS it
+   starts when the drag first enters the outline (`dropSessionDidEnter`), which a drag from
+   the outline does at once; `beginDrag(from:)` only records the identifiers, because SwiftUI
+   calls it for a long press that merely opens the menu (D5).
 2. **Hover state per destination**, separate from the session: pending target, row frames,
    drop cache, indicator and spring-loading. Leaving a destination ends its hover state only;
    the session continues and can enter again.
-3. **One end per session**, idempotent: on macOS from `endedAt`; on iOS from the drag
-   delegate's `dragSessionDidEnd` for native rows, with the drop end as a fallback. A second end
-   for the same session does nothing.
+3. **One end per session**, idempotent: on macOS from `endedAt`; on iOS from
+   `dropSessionDidEnd`, which the prototype showed for every drag of a SwiftUI-menu row, and for
+   native rows also from the drag delegate's `dragSessionDidEnd`, whichever comes first. A
+   second end for the same session does nothing.
 4. **The outcome comes from the session**: performed by the host in this outline (move or
    copy), rejected by this outline, or not dropped (see D4).
 5. **Deferred effects have owners (ARCH-001)**: the spring-loading timer belongs to the hover
@@ -101,18 +107,31 @@ stay. Platform notes:
 
 | Outcome | macOS | iOS |
 | --- | --- | --- |
-| Performed here (move or copy) | `acceptDrop` returned true; `endedAt` operation | `performDropWith` ran; `dragSessionDidEnd` operation |
-| Rejected by the target (released over this outline where the drop was not allowed, or the host's performer declined) | Last `validateDrop` answer was none, or `acceptDrop` returned false | `.forbidden`, or the performer declined |
-| Not dropped (released where nothing accepts, or cancelled by the user) | operation none | `.cancel` |
+| Performed here (move or copy) | `acceptDrop` returned true; `endedAt` operation | `performDropWith` ran and the performer returned true |
+| Rejected by the target (released over this outline where the drop was not allowed, or the host's performer declined) | Last `validateDrop` answer was none, or `acceptDrop` returned false | Last proposal was forbidden, or the performer declined |
+| Not dropped (released where nothing accepts, or cancelled by the user) | operation none | The drop session ended without a drop |
 
 Neither platform distinguishes a cancel (Escape, lifting the finger away) from a release where
 nothing accepts: both report the same empty operation. Proposed outcome enum:
 `.performed(operation)`, `.rejected`, `.notDropped`. The prototype verifies each row; if a
 further distinction turns out reliable, it is added then, as the enum can grow.
 
-**D5 — SwiftUI context menus on iOS.** Prototype a UIKit drag interaction on hosted rows in
-place of `.onDrag`. If it shares the long press with SwiftUI's menu, lifecycle callbacks work
-everywhere; otherwise they are not supported on those rows, and the documentation says so.
+**D5 — SwiftUI context menus on iOS: resolved without changing how rows drag.** The first plan
+was to replace `.onDrag` with a UIKit drag interaction. A prototype on 2026-12-18 logged the
+signals instead, on a physical iPad Pro (11-inch) with iOS 26.7.4, with the demo switched to a
+SwiftUI menu. Results, over eight drags in two runs:
+- Every drag was followed by exactly one `dropSessionDidEnd`: after a drop in the list, after
+  leaving and re-entering it, and after release over the detail column, where nothing accepts.
+- `beginDrag(from:)` ran within 0.15 s of the menu appearing, before any movement. It cannot
+  report the start; the first `dropSessionDidEnter` does, as it comes only with a real drag.
+- iOS 27 adds `onDragSessionUpdated`, which reports drag phases in SwiftUI. It is not used: the
+  package supports iOS 26, and callbacks must behave the same there (see the rule below).
+
+So both menu kinds take start and end from the drop side, and hosted rows keep `.onDrag`.
+
+**Platform rule (owner, 2026-12-18).** GMSnagNav supports iOS 26 and macOS 26, so everything a
+host can observe behaves the same on every supported version. A newer system API may simplify
+the implementation only where older versions get the same behavior another way.
 
 **D6 — All of ARCH-001 in 0.9.0.** Not only drag effects (spring-loading timer, drop cache,
 hover clean-up) but also the rename restart and reveal/scroll effects get an owner, a
@@ -124,8 +143,8 @@ part of the hover state. Confirmed on 2026-12-18 (see above).
 ## Order
 
 1. Tests that pin today's behavior, including the suspected macOS hover gap (D7).
-2. Prototypes: hosted-row drag interaction on iOS (D5) and summary previews on both platforms
-   (D2), in the demo only.
+2. Prototypes, not committed: drag signals of SwiftUI-menu rows on iOS (D5, done 2026-12-18)
+   and summary previews on both platforms (D2).
 3. Owned deferred effects (ARCH-001, D6): drag, rename restart, reveal.
 4. Session and hover-state model on both platforms, without public API; all existing drag tests
    stay green.

@@ -56,7 +56,9 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
   @State private var internalDrillDownPath: [ID] = []
   @Environment(\.springLoadingBehavior) private var springLoadingBehavior
   #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// Whether the window is compact, so a split view around the outline collapses; `nil` until
+    /// the outline has a window.
+    @State private var windowIsCompact: Bool?
   #endif
 
   /// Creates an outline with single selection.
@@ -155,30 +157,39 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
       .modifier(EmptySpaceContextMenu(selection: selection, behavior: behavior))
       .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
     #else
-      if let drillDown = behavior.drillDown, horizontalSizeClass == .compact {
-        OutlineDrillDownStack(
-          tree: tree,
-          selection: selection,
-          expansion: expansion ?? $internalExpansion,
-          behavior: behavior,
-          appearance: appearance,
-          springLoading: springLoadingBehavior,
-          handler: drillDown,
-          path: drillDown.path ?? $internalDrillDownPath,
-          rowContent: rowContent
-        )
-        .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
-      } else {
-        UIKitOutlineRenderer(
-          tree: tree,
-          selection: selection,
-          expansion: expansion ?? $internalExpansion,
-          behavior: behavior,
-          appearance: appearance,
-          springLoading: springLoadingBehavior,
-          rowContent: rowContent
-        )
-        .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+      Group {
+        if let drillDown = behavior.drillDown,
+          windowIsCompact ?? WindowSizeClassReader.initialGuess
+        {
+          OutlineDrillDownStack(
+            tree: tree,
+            selection: selection,
+            expansion: expansion ?? $internalExpansion,
+            behavior: behavior,
+            appearance: appearance,
+            springLoading: springLoadingBehavior,
+            handler: drillDown,
+            path: drillDown.path ?? $internalDrillDownPath,
+            rowContent: rowContent
+          )
+          .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+        } else {
+          UIKitOutlineRenderer(
+            tree: tree,
+            selection: selection,
+            expansion: expansion ?? $internalExpansion,
+            behavior: behavior,
+            appearance: appearance,
+            springLoading: springLoadingBehavior,
+            rowContent: rowContent
+          )
+          .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+        }
+      }
+      .background {
+        if behavior.drillDown != nil {
+          WindowSizeClassReader(isCompact: $windowIsCompact)
+        }
       }
     #endif
   }

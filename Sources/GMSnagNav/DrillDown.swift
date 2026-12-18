@@ -4,7 +4,10 @@ extension SnagOutline {
   /// Shows one level of the outline at a time in a compact width, such as on iPhone, and opens
   /// containers as levels of their own, like the Files app.
   ///
-  /// In a compact horizontal size class, the outline shows the root elements as a list. Tapping a
+  /// When its window has a compact horizontal size class — on iPhone, and on iPad in Slide Over
+  /// or a narrow Split View, where a `NavigationSplitView` collapses into one stack — the outline
+  /// shows the root elements as a list. The sidebar column of an expanded split view on iPad
+  /// reports a compact size class too, but keeps the tree. Tapping a
   /// container pushes a new level with its children onto the navigation stack, titled and
   /// decorated by `level`; the back button returns to the level above. Rows have no indentation
   /// and containers show a disclosure indicator at the trailing edge. Tapping a leaf selects it as
@@ -33,7 +36,7 @@ extension SnagOutline {
   /// `outlineRevealsSelection(_:)`. Identifiers of containers that are gone, or that no longer
   /// sit below the container before them, end the path: the levels from there on close.
   ///
-  /// In a regular size class, and on macOS, the outline shows the whole tree as before and
+  /// In a regular window, and on macOS, the outline shows the whole tree as before and
   /// ignores the path. Sections become rows of the root level, built by the row content like
   /// any other element. Badges, row accessories, context menus, swipe actions and renaming work
   /// on every level. A `refreshable(action:)` applied to the outline lets the user pull every

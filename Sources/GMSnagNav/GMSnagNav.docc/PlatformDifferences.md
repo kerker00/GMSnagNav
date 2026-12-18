@@ -69,7 +69,8 @@ action.
 ### One level at a time on iPhone
 
 By default, the outline shows the whole tree with disclosure triangles in every size class. With
-``SnagOutline/outlineDrillDown(path:level:)``, a compact width, such as on iPhone, shows one
+``SnagOutline/outlineDrillDown(path:level:)``, a compact window — on iPhone, and on iPad in
+Slide Over or a narrow Split View, where a `NavigationSplitView` collapses — shows one
 level at a time instead, like the Files app: the root elements form a plain list, a tap on a
 container pushes a level with its children, and the back button returns to the level above.
 Containers show a disclosure indicator instead of a triangle, and rows have no indentation.

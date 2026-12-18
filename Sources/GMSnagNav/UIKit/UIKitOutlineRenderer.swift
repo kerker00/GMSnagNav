@@ -273,10 +273,14 @@
     private let reveal = OutlineSelectionReveal<ID>()
     private let navigation = OutlineNavigationDriver<ID>()
     private let hierarchyReveal = OutlineHierarchyReveal<ID>()
+    /// The focus return after renaming and the pruning of the editing selection.
+    private let deferred = OutlineDeferredEffects<OutlineDeferredEffect>()
 
     func selectionRevealSettled() async { await reveal.settled() }
     func navigationSettled() async { await navigation.settled() }
     func hierarchySettled() async { await hierarchyReveal.settled() }
+    /// Finishes once every pending deferred effect has run or was cancelled, for tests.
+    func deferredEffectsSettled() async { await deferred.settled() }
 
     func detach() {
       refresh.cancel()
@@ -285,6 +289,7 @@
       hierarchyReveal.cancel()
       navigation.cancel()
       endSpringLoading()
+      deferred.cancelAll()
       renderer = nil
       collectionView = nil
     }
@@ -639,7 +644,7 @@
     // MARK: Keyboard focus
 
     private func takeFocusBack() {
-      Task { @MainActor [weak self] in
+      deferred.schedule(.focusReturn) { [weak self] in
         // This is an explicit commit with Return, so take the focus even if SwiftUI has not yet
         // removed the text field. Ordinary row selection must leave an active text field alone.
         guard let self, let id = self.keyboardItemID,
@@ -690,7 +695,7 @@
       let kept = current.filter(shown.contains)
       guard kept.count != current.count else { return }
       // Not during SwiftUI's update of the view.
-      Task { @MainActor in
+      deferred.schedule(.editingPrune) {
         if editing.selection.wrappedValue == current { editing.selection.wrappedValue = kept }
       }
     }

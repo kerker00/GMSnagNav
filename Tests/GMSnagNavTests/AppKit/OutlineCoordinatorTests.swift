@@ -1791,6 +1791,17 @@
       #expect(activated == ["a"])
     }
 
+    @Test func detachingCancelsAPendingToggle() async {
+      host.isSelectable = { $0.children == nil }
+      host.primaryAction = { _ in }
+      update()
+      coordinator.doubleClickDelayOverride = .milliseconds(10)
+      coordinator.handleClick(onRow: 0, at: nil)
+      coordinator.detach()
+      await coordinator.deferredEffectsSettled()
+      #expect(host.expansion.isEmpty)
+    }
+
     @Test func forwardsClicksFromTheClickTarget() {
       let target = OutlineClickTarget()
       var clicks: [String] = []

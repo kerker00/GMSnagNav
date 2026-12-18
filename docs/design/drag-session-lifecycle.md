@@ -176,9 +176,9 @@ hook or cancellation on detach:
 
 | Effect | Where | Risk |
 | --- | --- | --- |
-| Toggle of an unselectable container after the double-click interval | AppKit `pendingToggle` | Cancelled by a double-click and on detach, but no settlement hook; tests must sleep. |
+| Toggle of an unselectable container after the double-click interval | AppKit `pendingToggle` | Cancelled by a double-click and on detach, with `pendingToggleSettled()`; loose coordinator state only. |
 | Taking the keyboard focus back after renaming | AppKit and UIKit `takeFocusBack()` | Not cancelled on detach; guards make a late run harmless, but untestable without waiting. |
-| Pruning the editing selection | UIKit `pruneEditingSelection()` | Not cancelled on detach; writes only if the selection is unchanged. |
+| Pruning the editing selection | UIKit `pruneEditingSelection()` | Not cancelled on detach; writes only if the selection is unchanged; its test polled with up to 100 yields. |
 
 **Left to SwiftUI or harmless.** The rename field's `.task` that asks for focus again after
 100 ms is cancelled by SwiftUI when the field disappears. The iOS `selectAll()` main-queue
@@ -191,15 +191,16 @@ drill-down stack's `.onChange` writes run synchronously. None needs a change.
 2. Rename restart moves into a driver type of its own, like navigation and hierarchy reveal.
    Done: `OutlineRenameRestart` (`Renaming.swift`).
 3. The bare tasks get an owner that cancels them on detach and offers `settled()`, so tests
-   wait for them instead of sleeping.
+   wait for them instead of sleeping. Done: `OutlineDeferredEffects` (`DeferredEffects.swift`)
+   owns the toggle, both focus returns and the editing prune; no renderer starts a bare task.
 4. Tests for each: detach, a superseding effect, a removed target, and settlement.
 
 ## Order
 
-1. Tests that pin today's behavior, including the suspected macOS hover gap (D7).
+1. Tests that pin today's behavior, including the suspected macOS hover gap (D7). Done.
 2. Prototypes, not committed: drag signals of SwiftUI-menu rows on iOS (D5) and summary
    previews on both platforms (D2), both done 2026-12-18.
-3. Owned deferred effects (ARCH-001, D6): drag, rename restart, reveal.
+3. Owned deferred effects (ARCH-001, D6): drag, rename restart, reveal. Done 2026-12-18.
 4. Session and hover-state model on both platforms, without public API; all existing drag tests
    stay green.
 5. Lifecycle callback (D3, D4), with tests for exactly one end per begin: performed, rejected,

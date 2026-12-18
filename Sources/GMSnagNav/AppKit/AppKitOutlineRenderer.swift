@@ -122,16 +122,20 @@
     /// changes are not mistaken for user interaction and written back into the bindings.
     private var isApplyingUpdate = false
     private let clickTarget = OutlineClickTarget()
-    /// A single click on an unselectable container toggles it once the double-click interval has
-    /// passed, so a double-click can still run the primary action instead.
-    private var pendingToggle: Task<Void, Never>?
+    /// The delayed toggle of a clicked container and the focus return after renaming.
+    private let deferred = OutlineDeferredEffects<OutlineDeferredEffect>()
 
     /// Replaces the system's double-click interval, for tests.
     var doubleClickDelayOverride: Duration?
 
     /// Finishes once a pending toggle has run or was cancelled, for tests.
     func pendingToggleSettled() async {
-      await pendingToggle?.value
+      await deferred.settled(.toggle)
+    }
+
+    /// Finishes once every pending deferred effect has run or was cancelled, for tests.
+    func deferredEffectsSettled() async {
+      await deferred.settled()
     }
 
     /// Connects the coordinator to an outline view as its data source, delegate and click target.
@@ -244,7 +248,7 @@
       hierarchyReveal.cancel()
       navigation.cancel()
       endSpringLoading()
-      pendingToggle?.cancel()
+      deferred.cancelAll()
       renderer = nil
       outlineView = nil
     }
@@ -1079,13 +1083,8 @@
         toggle(id)
         return
       }
-      pendingToggle?.cancel()
       let delay = doubleClickDelayOverride ?? .seconds(NSEvent.doubleClickInterval)
-      pendingToggle = Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        guard !Task.isCancelled else { return }
-        self?.toggle(id)
-      }
+      deferred.schedule(.toggle, after: delay) { [weak self] in self?.toggle(id) }
     }
 
     private func handleDoubleClick() {
@@ -1095,8 +1094,7 @@
 
     /// Runs the primary action for a double-clicked row and cancels a pending toggle.
     func handleDoubleClick(onRow row: Int) {
-      pendingToggle?.cancel()
-      pendingToggle = nil
+      deferred.cancel(.toggle)
       guard let primaryAction = renderer?.behavior.primaryAction, let outlineView else { return }
       guard row >= 0, let id = id(of: outlineView.item(atRow: row)) else { return }
       primaryAction(activatedIDs(for: id))
@@ -1107,7 +1105,7 @@
     /// the outline.
     private func takeFocusBack() {
       // After SwiftUI has removed the text field, which would otherwise keep the focus.
-      Task { @MainActor [weak self] in
+      deferred.schedule(.focusReturn) { [weak self] in
         guard let self, let outlineView = self.outlineView,
           self.renderer?.behavior.renaming?.renaming.wrappedValue == nil
         else { return }

@@ -10,6 +10,12 @@
     nonisolated let progress = Progress(totalUnitCount: 0)
     var progressIndicatorStyle = UIDropSessionProgressIndicatorStyle.none
 
+    /// A drop session of a drag from this app, or with `local` false, from another app.
+    init(local: Bool = true) {
+      localDragSession = local ? OutlineTestDragSession() : nil
+      super.init()
+    }
+
     func location(in view: UIView) -> CGPoint { .zero }
     func hasItemsConforming(toTypeIdentifiers typeIdentifiers: [String]) -> Bool { true }
     func canLoadObjects(ofClass aClass: any NSItemProviderReading.Type) -> Bool { false }

@@ -289,6 +289,8 @@
       hierarchyReveal.cancel()
       navigation.cancel()
       endSpringLoading()
+      // The levels of a drill-down stack share the drag, which goes on in the others.
+      if renderer?.dragContext == nil { ownDragContext.tracker.end() }
       deferred.cancelAll()
       renderer = nil
       collectionView = nil
@@ -925,11 +927,10 @@
     /// The private type that marks rows dragged from this outline; see `OutlineDragContext`.
     private var draggedRowType: String { dragContext.rowType }
 
-    /// The elements of the drag that is in progress, recorded when it begins.
-    private(set) var currentDragIDs: [ID] {
-      get { dragContext.ids }
-      set { dragContext.ids = newValue }
-    }
+    /// The elements of the drag that is in progress, recorded when it is prepared.
+    var currentDragIDs: [ID] { dragTracker.ids }
+    /// The drag from this outline, shared with the other levels of a drill-down stack.
+    var dragTracker: OutlineDragTracker<ID> { dragContext.tracker }
 
     /// This outline's own drag context, unless the levels of a drill-down stack share one.
     private let ownDragContext = OutlineDragContext<ID>()
@@ -974,7 +975,8 @@
           group.contains(row) && tree.element(row).map(renderer.behavior.isDraggable) == true
         }
       }
-      currentDragIDs = ids
+      // Not a start yet: SwiftUI asks for the provider also when a long press only shows the menu.
+      dragTracker.prepare(ids)
       return dragItemProvider()
     }
 
@@ -1004,8 +1006,21 @@
       at indexPath: IndexPath, point: CGPoint
     ) -> [UIDragItem] {
       guard let id = draggableID(at: indexPath), !currentDragIDs.contains(id) else { return [] }
-      currentDragIDs.append(id)
+      dragTracker.add([id])
       return [UIDragItem(itemProvider: dragItemProvider())]
+    }
+
+    func collectionView(
+      _ collectionView: UICollectionView, dragSessionWillBegin session: UIDragSession
+    ) {
+      dragTracker.begin()
+    }
+
+    func collectionView(
+      _ collectionView: UICollectionView, dragSessionDidEnd session: UIDragSession
+    ) {
+      endHover()
+      dragTracker.end()
     }
 
     private func draggableID(at indexPath: IndexPath) -> ID? {
@@ -1018,10 +1033,13 @@
 
     /// The elements of this outline being dragged in `session`, in order.
     private func draggedIDs(in session: UIDropSession) -> [ID] {
-      guard session.localDragSession != nil,
-        session.hasItemsConforming(toTypeIdentifiers: [draggedRowType])
-      else { return [] }
-      return currentDragIDs
+      isOwn(session) ? currentDragIDs : []
+    }
+
+    /// Whether `session` drops rows dragged from this outline, rather than content from elsewhere.
+    private func isOwn(_ session: UIDropSession) -> Bool {
+      session.localDragSession != nil
+        && session.hasItemsConforming(toTypeIdentifiers: [draggedRowType])
     }
 
     /// Where a drop lands: *onto* a row while the finger rests on its middle half, otherwise
@@ -1060,6 +1078,7 @@
     ) -> UICollectionViewDropProposal {
       pendingTarget = nil
       guard renderer?.behavior.drop != nil else {
+        dragTracker.recordProposal(allowed: false, at: ObjectIdentifier(self))
         return UICollectionViewDropProposal(operation: .forbidden)
       }
       let location = session.location(in: collectionView)
@@ -1069,7 +1088,7 @@
       let target = dropTarget(over: hit.row, verticalFraction: hit.fraction, in: rows)
       updateSpringLoading(for: target)
 
-      guard let resolved = resolveDrop(of: draggedIDs(in: session), at: target) else {
+      guard let resolved = proposeDrop(of: draggedIDs(in: session), at: target) else {
         dropIndicator = nil
         return UICollectionViewDropProposal(operation: .forbidden)
       }
@@ -1105,39 +1124,61 @@
       }
     }
 
+    /// Resolves the drop of `ids` at the position under the finger and records for the session
+    /// whether the drop is allowed there.
+    func proposeDrop(
+      of ids: [ID], at target: OutlineDropTarget<ID>
+    ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
+      let resolved = resolveDrop(of: ids, at: target)
+      dragTracker.recordProposal(allowed: resolved != nil, at: ObjectIdentifier(self))
+      return resolved
+    }
+
     /// Lets the host perform a drop and returns whether it did.
     ///
     /// The drop is resolved again, because the host's data may have changed since the finger last
     /// moved; a proposal from before that change could carry outdated positions.
     func performDrop(of ids: [ID], at target: OutlineDropTarget<ID>) -> Bool {
       guard let drop = renderer?.behavior.drop, let resolved = resolveDrop(of: ids, at: target)
-      else { return false }
-      return drop.perform(resolved.proposal, resolved.operation)
+      else {
+        dragTracker.recordDrop(performed: false, operation: .move)
+        return false
+      }
+      let performed = drop.perform(resolved.proposal, resolved.operation)
+      dragTracker.recordDrop(performed: performed, operation: resolved.operation)
+      return performed
     }
 
     func collectionView(
       _ collectionView: UICollectionView, dropSessionDidEnter session: UIDropSession
     ) {
       dragRowFrames = nil
+      // Rows that drag through SwiftUI report no drag session; their drag begins where it first
+      // enters a list.
+      if isOwn(session) { dragTracker.begin() }
     }
 
     func collectionView(
       _ collectionView: UICollectionView, dropSessionDidExit session: UIDropSession
     ) {
-      pendingTarget = nil
-      dragRowFrames = nil
-      dropIndicator = nil
-      dropCache.removeAll()
-      endSpringLoading()
+      endHover()
+      dragTracker.recordExit(from: ObjectIdentifier(self))
     }
 
     func collectionView(
       _ collectionView: UICollectionView, dropSessionDidEnd session: UIDropSession
     ) {
+      endHover()
+      // Every level the drag entered reports the end; the session ends with the first.
+      if isOwn(session) { dragTracker.end() }
+    }
+
+    /// Clears what hovering over this list created: the pending target, the recorded row frames,
+    /// the drop feedback, the host's cached answers and spring-loaded elements.
+    private func endHover() {
       pendingTarget = nil
       dragRowFrames = nil
       dropIndicator = nil
-      currentDragIDs = []
       dropCache.removeAll()
       endSpringLoading()
     }

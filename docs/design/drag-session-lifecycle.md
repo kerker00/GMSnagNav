@@ -1,6 +1,6 @@
 # Design analysis: drag sessions, previews and lifecycle callbacks (0.9.0)
 
-Status: **decided, not started** · Written: 2026-12-18 · Base: `main` at `f64f058` (0.7.0)
+Status: **implemented in 0.9.0** · Written: 2026-12-18 · Base: `main` at `f64f058` (0.7.0)
 · Review register: ARCH-001, ARCH-002
 
 0.9.0 is planned to add host-defined drag previews and drag-session lifecycle callbacks. The
@@ -215,12 +215,14 @@ moved together with `OutlineDragContext`, which owns it on iOS so all levels sha
 coordinator owns its own. It holds the current session: identifiers in order, a token, whether it
 has begun, and what happened to it (performed with move or copy, rejected, or nothing). Its
 transitions:
-- `prepare(ids)`: records what a drag would carry (iOS `beginDrag`, `itemsForAddingTo`; macOS
-  the pasteboard writers). Not a start: SwiftUI prepares when a long press only opens the menu.
+- `prepare(ids)`: records what a drag would carry (iOS `beginDrag`, then `add` from
+  `itemsForAddingTo`; macOS `draggingSession(_:willBeginAt:forItems:)`, right before `begin`). Not a start: SwiftUI prepares when a long press only opens the menu.
 - `begin()`: starts the prepared session once (macOS `draggingSession(_:willBeginAt:forItems:)`;
   iOS the first `dropSessionDidEnter` of any level, or `dragSessionWillBegin` for native rows).
-- `recordDrop(performed:operation:)` and `recordRejection()`: from `acceptDrop` and
-  `performDropWith`, and from a final proposal that forbade the drop.
+- `recordDrop(performed:operation:)`: from `acceptDrop` and `performDropWith`.
+  `recordProposal(allowed:at:)` and `recordExit(from:)`: a release over a destination whose
+  latest proposal forbade the drop ends as rejected; leaving it, or an allowed proposal there,
+  forgets that.
 - `end()`: ends a begun session exactly once and returns its identifiers and outcome; further
   calls for the same session do nothing (macOS `endedAt`; iOS `dropSessionDidEnd` of every level
   and `dragSessionDidEnd`, whichever comes first).
@@ -253,9 +255,9 @@ are also reachable through coordinator methods. The known issue
    previews on both platforms (D2), both done 2026-12-18.
 3. Owned deferred effects (ARCH-001, D6): drag, rename restart, reveal. Done 2026-12-18.
 4. Session and hover-state model on both platforms, without public API; all existing drag tests
-   stay green.
+   stay green. Done.
 5. Lifecycle callback (D3, D4), with tests for exactly one end per begin: performed, rejected,
-   not dropped, drill-down levels, detach during a drag.
-6. Summary previews (D2), with native fallback.
+   not dropped, drill-down levels, detach during a drag. Done: `onOutlineDrag(_:)`.
+6. Summary previews (D2), with native fallback. Done: `outlineDragPreview(_:)`.
 7. Demo, DocC (drag and drop article), changelog, review register (ARCH-001 and ARCH-002
-   resolved).
+   resolved). Done.

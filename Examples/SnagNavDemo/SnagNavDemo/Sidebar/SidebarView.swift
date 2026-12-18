@@ -368,8 +368,9 @@ struct SidebarView: View {
     .outlineEditing(isEditing, selection: $picked)
     .outlineBadge { showsBadges ? badge(for: $0, matches: matches) : nil }
     // "Show Details": documents show their folder below the name and an info button, in rows
-    // as tall as their content.
-    .outlineRowSizing { item in
+    // as tall as their content. On macOS, the key spares measuring rows whose name and folder
+    // did not change.
+    .outlineRowSizing(contentKey: { item in [item.name, subtitle(for: item)] }) { item in
       subtitle(for: item) == nil ? .native : .content(minimumHeight: Self.detailRowHeight)
     }
     .outlineRowAccessory { item in

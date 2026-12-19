@@ -282,6 +282,9 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var canReorder: ((Element) -> Bool)?
   var isPinned: ((Element) -> Bool)?
   var liveIsPinned: ((Element) -> Bool)?
+  /// The index of the last pinned child of each parent that has one, `nil` standing for the root
+  /// level, for the snapshot `isPinned` was resolved against.
+  var lastPinnedIndices: [Element.ID?: Int]?
   var actionTree: (@MainActor () -> OutlineTree<Element>)?
   var canMoveHierarchy: ((Element) -> Bool)?
   var hierarchyKeyboardShortcuts = true

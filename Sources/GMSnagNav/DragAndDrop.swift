@@ -140,11 +140,14 @@ extension OutlineDropHandler {
   /// snapshot.
   func resolve<Element: Identifiable>(
     sources: [ID], target: OutlineDropTarget<ID>, tree: OutlineTree<Element>,
-    expanded: Set<ID>, isCopyRequested: Bool = false, isPinned: ((Element) -> Bool)? = nil
+    expanded: Set<ID>, isCopyRequested: Bool = false, isPinned: ((Element) -> Bool)? = nil,
+    lastPinnedIndices: [ID?: Int]? = nil
   ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)?
   where Element.ID == ID {
     guard tree.isValidDropTarget(target) else { return nil }
-    return resolve(target: target, tree: tree, isPinned: isPinned) { target in
+    return resolve(
+      target: target, tree: tree, isPinned: isPinned, lastPinnedIndices: lastPinnedIndices
+    ) { target in
       OutlineDropProposal(
         sources: sources, target: target, tree: tree, expanded: expanded,
         isCopyRequested: isCopyRequested)
@@ -154,12 +157,13 @@ extension OutlineDropHandler {
   /// Shares validation and pin-adjusted redirects with prepared explicit menu proposals.
   func resolve<Element: Identifiable>(
     target: OutlineDropTarget<ID>, tree: OutlineTree<Element>,
-    isPinned: ((Element) -> Bool)?,
+    isPinned: ((Element) -> Bool)?, lastPinnedIndices: [ID?: Int]? = nil,
     proposal makeProposal: (OutlineDropTarget<ID>) -> OutlineDropProposal<ID>
   ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)?
   where Element.ID == ID {
     guard tree.isValidDropTarget(target) else { return nil }
-    let target = tree.targetAfterPinnedRows(target, isPinned: isPinned)
+    let target = tree.targetAfterPinnedRows(
+      target, isPinned: isPinned, lastPinnedIndices: lastPinnedIndices)
     let proposal = makeProposal(target)
     guard !proposal.draggedIDs.isEmpty else { return nil }
 
@@ -170,7 +174,8 @@ extension OutlineDropHandler {
       return (proposal, operation)
     case .redirect(let redirected, let operation):
       guard tree.isValidDropTarget(redirected) else { return nil }
-      let adjusted = tree.targetAfterPinnedRows(redirected, isPinned: isPinned)
+      let adjusted = tree.targetAfterPinnedRows(
+        redirected, isPinned: isPinned, lastPinnedIndices: lastPinnedIndices)
       let proposal = makeProposal(adjusted)
       if adjusted != redirected {
         // A redirect is permission for its exact target. Ask again when pinning changes it;

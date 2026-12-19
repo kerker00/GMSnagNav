@@ -197,6 +197,8 @@
       tree = renderer.tree
       if let focusedItemID, !tree.contains(focusedItemID) { self.focusedItemID = nil }
       dropCache.removeAll()
+      // The host's change can change the rows shown; the next hover position reads them again.
+      dragRows = nil
       guard let collectionView, let dataSource else { return }
       collectionView.semanticContentAttribute =
         layoutDirection == .rightToLeft ? .forceRightToLeft : .forceLeftToRight
@@ -426,10 +428,12 @@
     ///
     /// Cells are matched to elements through the element each cell last showed, not through index
     /// paths: while a drag previews an insertion, UIKit moves cells away from their index paths.
-    private func refreshVisibleCells() {
+    private func refreshVisibleCells(showing ids: Set<ID>? = nil) {
       guard let collectionView else { return }
       for case let cell as UICollectionViewListCell in collectionView.visibleCells {
-        guard let id = cellElements[ObjectIdentifier(cell)], tree.contains(id) else { continue }
+        guard let id = cellElements[ObjectIdentifier(cell)], tree.contains(id),
+          ids?.contains(id) ?? true
+        else { continue }
         configure(cell, for: id)
       }
     }
@@ -938,6 +942,13 @@
       case onto(ID)
       /// The drop is inserted at the top or bottom edge of the row, at the given nesting depth.
       case line(ID, atBottom: Bool, depth: Int)
+
+      /// The row that draws the indicator.
+      var id: ID {
+        switch self {
+        case .onto(let id), .line(let id, _, _): id
+        }
+      }
     }
 
     /// The private type that marks rows dragged from this outline; see `OutlineDragContext`.
@@ -958,6 +969,9 @@
     /// placeholder then sits under the finger. Hit-testing that moving layout would keep finding
     /// the dragged row itself, so drops are located against the frames from before the preview.
     private var dragRowFrames: [CGRect]?
+    /// The rows shown while the pointer hovers over the list, kept until the rows change, so a
+    /// hover does not compute the visible part of the tree at every position.
+    private var dragRows: [VisibleRow<ID>]?
 
     /// Where the current drop would land, drawn by the rows themselves.
     ///
@@ -966,7 +980,10 @@
     /// highlight (onto the row) or an insertion line at one edge, indented to the target level.
     private var dropIndicator: DropIndicator? {
       didSet {
-        if dropIndicator != oldValue { refreshVisibleCells() }
+        // Only the rows that showed or now show the indicator draw it differently.
+        if dropIndicator != oldValue {
+          refreshVisibleCells(showing: Set([oldValue?.id, dropIndicator?.id].compactMap { $0 }))
+        }
       }
     }
 
@@ -1159,7 +1176,8 @@
         return UICollectionViewDropProposal(operation: .forbidden)
       }
       let location = session.location(in: collectionView)
-      let rows = displayedRows
+      let rows = dragRows ?? displayedRows
+      dragRows = rows
       let frames = dragRowFrames ?? captureRowFrames(count: rows.count)
       let hit = Self.row(at: location.y, in: frames)
       let target = dropTarget(over: hit.row, verticalFraction: hit.fraction, in: rows)
@@ -1204,7 +1222,7 @@
         ) {
           drop.resolve(
             sources: sources, target: target, tree: tree, expanded: displayedExpansion,
-            isPinned: isPinned)
+            isPinned: isPinned, lastPinnedIndices: renderer.behavior.lastPinnedIndices)
         }
       }
     }
@@ -1238,6 +1256,7 @@
       _ collectionView: UICollectionView, dropSessionDidEnter session: UIDropSession
     ) {
       dragRowFrames = nil
+      dragRows = nil
       // Rows that drag through SwiftUI report no drag session; their drag begins where it first
       // enters a list.
       if isOwn(session) { dragTracker.begin() }
@@ -1263,6 +1282,7 @@
     private func endHover() {
       pendingTarget = nil
       dragRowFrames = nil
+      dragRows = nil
       dropIndicator = nil
       dropCache.removeAll()
       endSpringLoading()
@@ -1333,6 +1353,7 @@
       dataSource.apply(
         sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: true)
       dragRowFrames = nil
+      dragRows = nil
       refreshVisibleCells()
     }
 

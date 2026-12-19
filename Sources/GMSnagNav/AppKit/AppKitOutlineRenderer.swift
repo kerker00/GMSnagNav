@@ -805,7 +805,7 @@
           drop.resolve(
             sources: sources, target: target, tree: tree,
             expanded: renderer.expansion.union(springLoaded), isCopyRequested: copying,
-            isPinned: isPinned)
+            isPinned: isPinned, lastPinnedIndices: renderer.behavior.lastPinnedIndices)
         }
       }
     }

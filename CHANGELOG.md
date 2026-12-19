@@ -31,6 +31,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Dragging many rows: the outline prepares the dragged elements (known, not pinned, top-level,
   in display order) once per drag and snapshot instead of at every pointer position, and builds
   each index path once when sorting them.
+- Pinned rows: the outline records the last pinned position among each parent's children when
+  it resolves the pins for a snapshot, so a drop position no longer scans all siblings.
+- iOS: while the pointer hovers over the list, the outline keeps the rows shown until they
+  change, and a moving drop indicator reconfigures only the two rows that draw it instead of
+  every visible row.
 
 ## [0.9.0] - 2026-12-18
 

@@ -154,19 +154,23 @@ struct BenchmarkHover {
       host.model = original
       driver.update()
 
-      // Selection by the host.
-      let one = [rows[rows.count / 2].id]
+      // Selection by the host, and drags of the selection. Pinned rows cannot be dragged, so a
+      // drag from one carries nothing: the groups use movable rows only.
+      let movable = rows.map(\.id).filter {
+        !BenchmarkClosures.isPinned(BenchmarkElement(id: $0))
+      }
       let many = BenchmarkClosures.spread(
-        rows.map(\.id), count: min(Plan.manySelected, rows.count / 2))
-      // A single visible row, as of a collapsed chain, has no larger group to select or drag.
-      let groups = many.count > 1 ? [one, many] : [one]
-      if many.count <= 1 {
+        movable, count: min(Plan.manySelected, movable.count / 2))
+      var groups: [[Int]] = movable.isEmpty ? [] : [[movable[movable.count / 2]]]
+      if many.count > 1 { groups.append(many) }
+      let skipped = (movable.isEmpty ? ["1"] : []) + (many.count > 1 ? [] : ["many"])
+      for group in skipped {
+        let note = "\(movable.count) movable visible rows"
         run.skip(
-          "select many", shape: shape, size: size, expansion: state,
-          note: "\(rows.count) visible rows")
+          "select \(group)", shape: shape, size: size, expansion: state, note: note)
         run.skip(
-          "drop hover, many dragged", shape: shape, size: size, expansion: state,
-          note: "\(rows.count) visible rows")
+          "drop hover, \(group) dragged", shape: shape, size: size, expansion: state,
+          note: note)
       }
       for selected in groups {
         record(
@@ -188,7 +192,7 @@ struct BenchmarkHover {
         let hover = driver.hover(dragging: dragged, over: rows, count: Plan.hoverProposals)
         record(
           "drop hover, \(dragged.count) dragged", expansion: state,
-          note: "\(Plan.hoverProposals) positions", prepare: hover.prepare,
+          note: "\(min(Plan.hoverProposals, rows.count)) positions", prepare: hover.prepare,
           finish: hover.finish, body: hover.hover)
       }
       host.selection = []

@@ -14,6 +14,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   subsystem `net.grafixmafia.GMSnagNav`, category `Outline`. They cost next to nothing while
   no one records, and let a host see how much of a slow update is the outline's work.
 
+### Fixed
+
+- macOS: expanding an element whose descendants were expanded before no longer crashes on deep
+  trees. The outline restored them one level per nested call, and a chain of 10,000 levels
+  overflowed the stack.
+
+### Changed
+
+- macOS: the outline expands and collapses many elements as one batch of row updates. Expanding
+  all of a tree with about 3,000 folders, or showing it fully expanded, no longer expands each
+  folder separately.
+
 ## [0.9.0] - 2026-12-18
 
 Drag sessions and summary previews. Apps learn when the user starts and stops dragging rows and

@@ -123,6 +123,8 @@
     /// Set while the coordinator changes the outline itself, so AppKit's callbacks for those
     /// changes are not mistaken for user interaction and written back into the bindings.
     private var isApplyingUpdate = false
+    /// Set while `batchingExpansion(in:_:)` changes the expansion of many items.
+    private var isRestoringExpansion = false
     private let clickTarget = OutlineClickTarget()
     /// The delayed toggle of a clicked container and the focus return after renaming.
     private let deferred = OutlineDeferredEffects<OutlineDeferredEffect>()
@@ -497,14 +499,22 @@
       let current = Set(
         boxes.values.filter { outlineView.isItemExpanded($0) }.map(\.id))
       let changes = tree.expansionChanges(from: current, to: desired)
-      // Spring-loaded elements stay open until the drag ends, even though the binding lacks them.
-      for id in changes.collapse where !springLoaded.contains(id) {
-        outlineView.collapseItem(box(for: id))
-      }
-      // Items below a collapsed parent are not loaded and ignore `expandItem`; they are expanded
-      // when their parent opens, in `outlineViewItemDidExpand(_:)`.
-      for id in changes.expand {
-        outlineView.expandItem(box(for: id))
+      guard !changes.collapse.isEmpty || !changes.expand.isEmpty else { return }
+      batchingExpansion(in: outlineView) {
+        // Spring-loaded elements stay open until the drag ends, even though the binding lacks
+        // them.
+        for id in changes.collapse where !springLoaded.contains(id) {
+          outlineView.collapseItem(box(for: id))
+        }
+        // Items below a collapsed parent are not loaded and ignore `expandItem`; they are
+        // expanded with their parent, which comes first.
+        for id in changes.expand {
+          let item = box(for: id)
+          guard !outlineView.isItemExpanded(item) else { continue }
+          outlineView.expandItem(item)
+          guard outlineView.isItemExpanded(item) else { continue }
+          expandDescendants(of: id, in: desired, outlineView: outlineView)
+        }
       }
     }
 
@@ -1032,15 +1042,46 @@
       if !isApplyingUpdate, !isSpringLoading, !renderer.expansion.contains(id) {
         renderer.expansion.insert(id)
       }
-      // Restore the expansion of children that were expanded while this item was collapsed.
-      let wasApplying = isApplyingUpdate
-      isApplyingUpdate = true
-      defer { isApplyingUpdate = wasApplying }
-      for child in tree.children(of: id) where renderer.expansion.contains(child) {
-        outlineView.expandItem(box(for: child))
+      // Items expanded in a batch report here too; the batch covers their descendants and the
+      // selection.
+      guard !isRestoringExpansion else { return }
+      // Restore the expansion of descendants that were expanded while this item was collapsed.
+      let expanded = renderer.expansion
+      batchingExpansion(in: outlineView) {
+        expandDescendants(of: id, in: expanded, outlineView: outlineView)
       }
       // Rows of selected elements that were hidden while the item was collapsed.
       applySelection(selectedIDs(in: renderer.selection))
+    }
+
+    /// Changes the expansion of many items as one batch of row updates, which AppKit applies far
+    /// faster than separate changes. AppKit reports each change synchronously; while the batch
+    /// runs, those notifications neither write to the bindings nor restore descendants, which
+    /// `expandDescendants(of:in:outlineView:)` does in a loop.
+    private func batchingExpansion(in outlineView: NSOutlineView, _ body: () -> Void) {
+      let wasApplying = isApplyingUpdate
+      isApplyingUpdate = true
+      isRestoringExpansion = true
+      outlineView.beginUpdates()
+      defer {
+        outlineView.endUpdates()
+        isApplyingUpdate = wasApplying
+        isRestoringExpansion = false
+      }
+      body()
+    }
+
+    /// Expands the descendants of the expanded item `id` that `expanded` contains. One loop walks
+    /// the subtree: expanding each child from its parent's notification would nest one call per
+    /// level and overflow the stack on deep trees.
+    private func expandDescendants(
+      of id: ID, in expanded: Set<ID>, outlineView: NSOutlineView
+    ) {
+      var pending = tree.children(of: id).filter(expanded.contains).reversed() as [ID]
+      while let child = pending.popLast() {
+        outlineView.expandItem(box(for: child))
+        pending.append(contentsOf: tree.children(of: child).filter(expanded.contains).reversed())
+      }
     }
 
     func outlineViewItemDidCollapse(_ notification: Notification) {

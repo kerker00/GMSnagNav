@@ -200,7 +200,7 @@
       dropCache.removeAll()
       // The host's change can change the rows shown; the next hover position reads them again.
       dragRows = nil
-      guard let collectionView, let dataSource else { return }
+      guard let collectionView, dataSource != nil else { return }
       collectionView.semanticContentAttribute =
         layoutDirection == .rightToLeft ? .forceRightToLeft : .forceLeftToRight
       (collectionView as? SnagCollectionView)?.outlineLayoutDirection =
@@ -236,20 +236,13 @@
       collectionView.dragInteractionEnabled =
         renderer.behavior.canDrag != nil && !rowsDragThemselves
 
-      let snapshot = sectionSnapshot(expanded: displayedExpansion)
-      let applied = dataSource.snapshot(for: 0)
-      // UIKit may have expanded or collapsed rows itself; the shown part of the tree is small, so
-      // comparing it is cheap.
-      let expansionChanged =
-        Set(applied.items.filter { applied.isExpanded($0) })
-        != Set(snapshot.items.filter { snapshot.isExpanded($0) })
-      if !hasLoaded || !tree.hasSameStructure(as: oldTree) || expansionChanged
-        || applied.items != snapshot.items
+      // Building the snapshot costs as much as the rows shown, so only a change builds one.
+      if !hasLoaded || !tree.hasSameStructure(as: oldTree) || appliedExpansion != displayedExpansion
       {
         outlineSignposter.withIntervalSignpost(
-          "Snapshot", id: outlineSignposter.makeSignpostID(), "\(snapshot.items.count) rows"
+          "Snapshot", id: outlineSignposter.makeSignpostID()
         ) {
-          dataSource.apply(snapshot, to: 0, animatingDifferences: hasLoaded)
+          applySnapshot(animatingDifferences: hasLoaded)
         }
       }
       hasLoaded = true
@@ -324,8 +317,7 @@
       isApplyingUpdate = true
       defer { isApplyingUpdate = false }
       renderer.expansion.formUnion(tree.ancestors(of: request.source))
-      dataSource.apply(
-        sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: false)
+      applySnapshot(animatingDifferences: false)
       applySelection(request.selection)
       collectionView.layoutIfNeeded()
       guard let indexPath = dataSource.indexPath(for: request.source) else { return }
@@ -349,8 +341,7 @@
         // A level shows its elements without expanding anything; the stack opened the level.
         if renderer.level == nil {
           renderer.expansion.formUnion(tree.ancestors(of: id))
-          dataSource.apply(
-            sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: false)
+          applySnapshot(animatingDifferences: false)
         }
         applySelection(selectedIDs(in: renderer.selection))
         collectionView.layoutIfNeeded()
@@ -407,6 +398,19 @@
     var displayedRows: [VisibleRow<ID>] {
       if let level = renderer?.level { return tree.levelRows(of: level.container) }
       return tree.visibleRows(expanded: displayedExpansion)
+    }
+
+    /// The expansion the applied snapshot shows; `nil` once UIKit expanded or collapsed a row
+    /// itself, so the next update applies the host's expansion again.
+    private var appliedExpansion: Set<ID>?
+
+    /// Applies the shown part of the current tree and expansion.
+    private func applySnapshot(animatingDifferences: Bool) {
+      guard let dataSource else { return }
+      let expansion = displayedExpansion
+      dataSource.apply(
+        sectionSnapshot(expanded: expansion), to: 0, animatingDifferences: animatingDifferences)
+      appliedExpansion = expansion
     }
 
     /// The shown part of the tree as a hierarchical section snapshot: the roots and the children
@@ -648,6 +652,7 @@
 
     private func userChangedExpansion(of id: ID, expanded: Bool) {
       guard !isApplyingUpdate, let renderer else { return }
+      appliedExpansion = nil
       hierarchyReveal.cancel()
       if expanded, !renderer.expansion.contains(id) {
         renderer.expansion.insert(id)
@@ -1407,9 +1412,7 @@
     /// Shows the current expansion; the row frames recorded for the drag are captured anew.
     private func applySpringLoadedExpansion() {
       dropCache.removeAll()
-      guard let dataSource else { return }
-      dataSource.apply(
-        sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: true)
+      applySnapshot(animatingDifferences: true)
       dragRowFrames = nil
       dragRows = nil
       refreshVisibleCells()

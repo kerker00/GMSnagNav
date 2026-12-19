@@ -234,7 +234,7 @@
       #expect(host.expansion.isEmpty)
     }
 
-    @Test func buildsTheWholeTreeAndShowsExpandedLevels() {
+    @Test func buildsTheShownPartOfTheTree() {
       host.expansion = ["a", "a2"]
       update()
       let snapshot = coordinator.sectionSnapshot(expanded: host.expansion)
@@ -248,6 +248,8 @@
       update()
       let snapshot = coordinator.sectionSnapshot(expanded: host.expansion)
       #expect(snapshot.visibleItems == ["a", "b", "c"])
+      // The children of a collapsed row stay out, also expanded ones below it.
+      #expect(snapshot.items == ["a", "b", "c"])
     }
 
     @Test func ignoresExpansionOfLeavesAndEmptyContainers() {
@@ -481,7 +483,8 @@
       #expect(
         collectionView.handleDirectionalKey(.keyboardUpArrow, modifiers: [.command, .alternate]))
       update(layoutDirection: .rightToLeft)
-      #expect(try appliedSnapshot().items == ["a", "a1", "a2", "a2x", "b", "c"])
+      // The children of the collapsed "a" are not part of the snapshot.
+      #expect(try appliedSnapshot().items == ["a", "b", "c"])
       #expect(host.single == "b")
     }
 

@@ -44,6 +44,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   outline updates once more when a value it uses itself, such as a row's sizing or pin, changes.
   An update of 10,000 elements no longer calls these providers 10,000 times each. Drops read the
   host's current pins once per drag.
+- iOS: the list's snapshot holds only the rows shown — the roots and the children of expanded
+  rows — instead of the whole tree with its collapsed descendants. A structural change of a
+  mostly collapsed tree of 50,000 elements no longer builds and applies 50,000 items; expanding
+  a row inserts its children.
 
 ## [0.9.0] - 2026-12-18
 

@@ -236,15 +236,20 @@
       collectionView.dragInteractionEnabled =
         renderer.behavior.canDrag != nil && !rowsDragThemselves
 
-      let expanded = Set(displayedExpansion.filter { !tree.children(of: $0).isEmpty })
+      let snapshot = sectionSnapshot(expanded: displayedExpansion)
       let applied = dataSource.snapshot(for: 0)
-      let expansionChanged = Set(applied.items.filter { applied.isExpanded($0) }) != expanded
-      if !hasLoaded || !tree.hasSameStructure(as: oldTree) || expansionChanged {
+      // UIKit may have expanded or collapsed rows itself; the shown part of the tree is small, so
+      // comparing it is cheap.
+      let expansionChanged =
+        Set(applied.items.filter { applied.isExpanded($0) })
+        != Set(snapshot.items.filter { snapshot.isExpanded($0) })
+      if !hasLoaded || !tree.hasSameStructure(as: oldTree) || expansionChanged
+        || applied.items != snapshot.items
+      {
         outlineSignposter.withIntervalSignpost(
-          "Snapshot", id: outlineSignposter.makeSignpostID()
+          "Snapshot", id: outlineSignposter.makeSignpostID(), "\(snapshot.items.count) rows"
         ) {
-          dataSource.apply(
-            sectionSnapshot(expanded: expanded), to: 0, animatingDifferences: hasLoaded)
+          dataSource.apply(snapshot, to: 0, animatingDifferences: hasLoaded)
         }
       }
       hasLoaded = true
@@ -404,8 +409,14 @@
       return tree.visibleRows(expanded: displayedExpansion)
     }
 
-    /// The whole tree as a hierarchical section snapshot; UIKit shows the children of expanded
-    /// items and animates the difference to the previous snapshot.
+    /// The shown part of the tree as a hierarchical section snapshot: the roots and the children
+    /// of expanded items whose ancestors are expanded too. UIKit animates the difference to the
+    /// previous snapshot; expanding an item inserts its children.
+    ///
+    /// Collapsed descendants stay out: building and applying a snapshot of the whole tree took
+    /// 0.7–1.8 s at 50,000 elements on every structural change, even with 20 rows shown. The
+    /// outline expands and collapses rows itself, for taps, keyboards and VoiceOver, so UIKit
+    /// never needs the children of a collapsed row.
     func sectionSnapshot(expanded: Set<ID>) -> NSDiffableDataSourceSectionSnapshot<ID> {
       var snapshot = NSDiffableDataSourceSectionSnapshot<ID>()
       if let level = renderer?.level {
@@ -414,14 +425,13 @@
         return snapshot
       }
       snapshot.append(tree.roots)
-      var pending = tree.roots
-      while let parent = pending.popLast() {
-        let children = tree.children(of: parent)
-        guard !children.isEmpty else { continue }
-        snapshot.append(children, to: parent)
-        pending.append(contentsOf: children)
+      var opened: [ID] = []
+      // Display order adds each parent before its children.
+      for row in tree.visibleRows(expanded: expanded) where row.isExpanded && row.childCount > 0 {
+        snapshot.append(tree.children(of: row.id), to: row.id)
+        opened.append(row.id)
       }
-      snapshot.expand(expanded.filter { !tree.children(of: $0).isEmpty })
+      snapshot.expand(opened)
       return snapshot
     }
 

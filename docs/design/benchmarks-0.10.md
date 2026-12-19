@@ -1,6 +1,6 @@
 # Measurement plan: large trees (0.10.0)
 
-Status: **planned, owner decisions M1–M4 taken 2026-12-18** · Written: 2026-12-18 · Base: `main` at
+Status: **L1 and L2 measured, baseline in [`docs/benchmarks/0.10-baseline.md`](../benchmarks/0.10-baseline.md); L3 open** · Written: 2026-12-18 · Base: `main` at
 `129a5f0` (0.9.0) · Review register: ARCH-005
 
 0.10.0 should publish the tree sizes GMSnagNav has been measured with, instead of promising
@@ -138,9 +138,9 @@ Every result names the device, the OS, the build configuration and the GMSnagNav
 
 ## Results and budgets
 
-The baseline goes into `docs/benchmarks/0.10-baseline.md`: one table per layer and
-platform, with the shape, the size, the operation, the median, the slowest run and the host
-calls. From it, the owner sets budgets.
+The baseline goes into `docs/benchmarks/0.10-baseline.md`: one table of medians per layer
+and platform, by shape, size and operation. The raw JSON next to it keeps the slowest run and
+the host calls of every operation. From it, the owner sets budgets.
 
 Starting points for that decision, not yet budgets:
 - Anything during a gesture, such as a drag hover or a selection: within one frame (16 ms at

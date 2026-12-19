@@ -86,9 +86,11 @@ import Testing
     let depth = 10_000
     let tree = OutlineTree(
       [Link(id: 0)], children: { $0.id < depth - 1 ? [Link(id: $0.id + 1)] : nil })
+    // The last link is a leaf, so it never shows up as a change.
     let all = Set(0..<depth)
-    #expect(tree.expansionChanges(from: [], to: all).expand == Array(0..<depth))
-    #expect(tree.expansionChanges(from: all, to: []).collapse == (0..<depth).reversed())
+    let folders = 0..<(depth - 1)
+    #expect(tree.expansionChanges(from: [], to: all).expand == Array(folders))
+    #expect(tree.expansionChanges(from: all, to: []).collapse == folders.reversed())
   }
 
   @Test func findsCollapsedAncestorsToReveal() {

@@ -25,6 +25,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - macOS: the outline expands and collapses many elements as one batch of row updates. Expanding
   all of a tree with about 3,000 folders, or showing it fully expanded, no longer expands each
   folder separately.
+- macOS: after an update, only content-sized rows that have a view are measured again. Rows
+  outside the visible area are measured when AppKit asks for their height. An update of a list
+  with 1,000 content-sized rows no longer measures all of them.
 
 ## [0.9.0] - 2026-12-18
 

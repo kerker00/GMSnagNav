@@ -373,7 +373,7 @@
     /// Shows the current content in the visible rows, whose elements may have changed in place.
     private func refreshVisibleRows() {
       guard let outlineView else { return }
-      for row in 0..<outlineView.numberOfRows {
+      for row in loadedRows(of: outlineView) {
         guard
           let cell = outlineView.view(atColumn: 0, row: row, makeIfNecessary: false)
             as? HostingCellView,
@@ -382,6 +382,13 @@
         else { continue }
         configure(cell, for: id, content: content)
       }
+    }
+
+    /// The rows AppKit has views for: the visible ones and those it prepared around them.
+    private func loadedRows(of outlineView: NSOutlineView) -> IndexSet {
+      var rows = IndexSet()
+      outlineView.enumerateAvailableRowViews { _, row in rows.insert(row) }
+      return rows
     }
 
     /// Shows an element's content in a cell, laid out for the outline's style.
@@ -912,19 +919,29 @@
     private func contentHeight(of id: ID, minimum: CGFloat, in outlineView: NSOutlineView)
       -> CGFloat
     {
-      let width = contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView)
-      let style = outlineView.effectiveRowSizeStyle
-      let key = contentKey(of: id)
       let measured: CGFloat
-      if let cached = contentHeights[id], cached.width == width, cached.style == style,
-        cached.key == key
-      {
+      if let cached = contentHeights[id], isCurrent(cached, for: id, in: outlineView) {
         measured = cached.height
       } else {
+        let width = contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView)
+        let style = outlineView.effectiveRowSizeStyle
         measured = measure(id, width: width, style: style)
-        contentHeights[id] = (width, style, key, measured)
+        contentHeights[id] = (width, style, contentKey(of: id), measured)
       }
       return max(minimum - outlineView.intercellSpacing.height, measured, 1)
+    }
+
+    /// Whether a measured height still holds: measured for the row's current width, row size and
+    /// content key.
+    private func isCurrent(
+      _ measurement: (
+        width: CGFloat, style: NSTableView.RowSizeStyle, key: AnyHashable?, height: CGFloat
+      ),
+      for id: ID, in outlineView: NSOutlineView
+    ) -> Bool {
+      measurement.width == (contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView))
+        && measurement.style == outlineView.effectiveRowSizeStyle
+        && measurement.key == contentKey(of: id)
     }
 
     /// The width of a row's content before its cell has been laid out.
@@ -967,37 +984,53 @@
       noteHeightChange(of: [id])
     }
 
-    /// Measures the loaded content-sized rows again after an update, whose content may have
+    /// Measures the content-sized rows with views again after an update, whose content may have
     /// changed, and lets AppKit lay out the ones whose height differs. Rows with a content key
     /// keep their height while the key, width and row size are unchanged.
+    ///
+    /// Rows without a view are not measured here: AppKit asks for a row's height only when it
+    /// needs it, so their stale heights are only noted, and `contentHeight(of:minimum:in:)`
+    /// measures them when AppKit asks. Measuring every row made an update of a long list take a
+    /// second.
     private func remeasureContentRows() {
       contentHeights = contentHeights.filter { tree.contains($0.key) }
       contentWidths = contentWidths.filter { tree.contains($0.key) }
       guard let outlineView, renderer?.behavior.rowSizing != nil else { return }
-      var changed: [ID] = []
+      let loaded = loadedRows(of: outlineView)
+      var changed = IndexSet()
       for row in 0..<outlineView.numberOfRows {
         guard let id = id(of: outlineView.item(atRow: row)),
           let minimum = contentMinimumHeight(of: id)
         else {
           continue
         }
-        let before = contentHeights[id]?.height
+        let cached = contentHeights[id]
         // Without a key, only measuring tells whether the content changed.
-        if contentHeights[id]?.key == nil { contentHeights[id] = nil }
-        _ = contentHeight(of: id, minimum: minimum, in: outlineView)
-        if contentHeights[id]?.height != before { changed.append(id) }
+        if cached?.key == nil { contentHeights[id] = nil }
+        if loaded.contains(row) {
+          _ = contentHeight(of: id, minimum: minimum, in: outlineView)
+          if contentHeights[id]?.height != cached?.height { changed.insert(row) }
+        } else if let cached, cached.key != nil, isCurrent(cached, for: id, in: outlineView) {
+          continue
+        } else {
+          changed.insert(row)
+        }
       }
-      noteHeightChange(of: changed)
+      noteHeightChange(ofRows: changed)
     }
 
     private func noteHeightChange(of ids: [ID]) {
-      guard let outlineView, !ids.isEmpty else { return }
+      guard let outlineView else { return }
       var rows = IndexSet()
       for id in ids {
         let row = outlineView.row(forItem: box(for: id))
         if row >= 0 { rows.insert(row) }
       }
-      guard !rows.isEmpty else { return }
+      noteHeightChange(ofRows: rows)
+    }
+
+    private func noteHeightChange(ofRows rows: IndexSet) {
+      guard let outlineView, !rows.isEmpty else { return }
       NSAnimationContext.runAnimationGroup { context in
         context.duration = 0
         outlineView.noteHeightOfRows(withIndexesChanged: rows)

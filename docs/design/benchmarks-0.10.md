@@ -1,6 +1,6 @@
 # Measurement plan: large trees (0.10.0)
 
-Status: **L1 and L2 measured, baseline in [`docs/benchmarks/0.10-baseline.md`](../benchmarks/0.10-baseline.md); L3 open** · Written: 2026-12-18 · Base: `main` at
+Status: **L1 and L2 measured before and after the fixes, in [`docs/benchmarks/0.10-baseline.md`](../benchmarks/0.10-baseline.md); L3 open** · Written: 2026-12-18 · Base: `main` at
 `129a5f0` (0.9.0) · Review register: ARCH-005
 
 0.10.0 should publish the tree sizes GMSnagNav has been measured with, instead of promising

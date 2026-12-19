@@ -28,6 +28,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - macOS: after an update, only content-sized rows that have a view are measured again. Rows
   outside the visible area are measured when AppKit asks for their height. An update of a list
   with 1,000 content-sized rows no longer measures all of them.
+- Dragging many rows: the outline prepares the dragged elements (known, not pinned, top-level,
+  in display order) once per drag and snapshot instead of at every pointer position, and builds
+  each index path once when sorting them.
 
 ## [0.9.0] - 2026-12-18
 

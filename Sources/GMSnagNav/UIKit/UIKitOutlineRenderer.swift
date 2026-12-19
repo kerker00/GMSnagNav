@@ -1194,13 +1194,17 @@
       of ids: [ID], at target: OutlineDropTarget<ID>
     ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
+      let isPinned = renderer.behavior.isPinned
+      let sources = dropCache.sources(for: ids) {
+        drop.dragSources(ids, tree: tree, isPinned: isPinned)
+      }
       return dropCache.resolution(for: ids, target: target) {
         outlineSignposter.withIntervalSignpost(
           "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
         ) {
           drop.resolve(
-            draggedIDs: ids, target: target, tree: tree, expanded: displayedExpansion,
-            isPinned: renderer.behavior.isPinned)
+            sources: sources, target: target, tree: tree, expanded: displayedExpansion,
+            isPinned: isPinned)
         }
       }
     }

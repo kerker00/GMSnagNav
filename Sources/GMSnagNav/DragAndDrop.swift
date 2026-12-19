@@ -118,13 +118,35 @@ extension OutlineDropHandler {
   where Element.ID == ID {
     // A target proposed before the host's data changed may no longer exist.
     guard tree.isValidDropTarget(target) else { return nil }
-    let draggedIDs = draggedIDs.filter { id in
+    return resolve(
+      sources: dragSources(draggedIDs, tree: tree, isPinned: isPinned), target: target,
+      tree: tree, expanded: expanded, isCopyRequested: isCopyRequested, isPinned: isPinned)
+  }
+
+  /// The elements a drag of `draggedIDs` carries: the known ones that are not pinned, without
+  /// those inside another dragged element, in display order. They stay the same for a drag
+  /// while the snapshot does, so renderers compute them once per drag and snapshot.
+  func dragSources<Element: Identifiable>(
+    _ draggedIDs: [ID], tree: OutlineTree<Element>, isPinned: ((Element) -> Bool)?
+  ) -> [ID] where Element.ID == ID {
+    let unpinned = draggedIDs.filter { id in
       guard let element = tree.element(id) else { return false }
       return isPinned?(element) != true
     }
+    return tree.normalizedSources(unpinned)
+  }
+
+  /// Resolves a drop of `sources`, which ``dragSources(_:tree:isPinned:)`` returned for the same
+  /// snapshot.
+  func resolve<Element: Identifiable>(
+    sources: [ID], target: OutlineDropTarget<ID>, tree: OutlineTree<Element>,
+    expanded: Set<ID>, isCopyRequested: Bool = false, isPinned: ((Element) -> Bool)? = nil
+  ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)?
+  where Element.ID == ID {
+    guard tree.isValidDropTarget(target) else { return nil }
     return resolve(target: target, tree: tree, isPinned: isPinned) { target in
       OutlineDropProposal(
-        draggedIDs: draggedIDs, target: target, tree: tree, expanded: expanded,
+        sources: sources, target: target, tree: tree, expanded: expanded,
         isCopyRequested: isCopyRequested)
     }
   }
@@ -180,6 +202,15 @@ struct DropResolutionCache<ID: Hashable & Sendable> {
   }
 
   private var resolutions: [Key: Resolution?] = [:]
+  private var sources: [[ID]: [ID]] = [:]
+
+  /// Returns the remembered sources of a drag of `draggedIDs`, or makes and remembers them.
+  mutating func sources(for draggedIDs: [ID], make: () -> [ID]) -> [ID] {
+    if let cached = sources[draggedIDs] { return cached }
+    let made = make()
+    sources[draggedIDs] = made
+    return made
+  }
 
   /// Returns the remembered resolution for dragging `draggedIDs` to `target`, or resolves and
   /// remembers it; `nil` stands for a rejected drop.
@@ -197,6 +228,7 @@ struct DropResolutionCache<ID: Hashable & Sendable> {
   /// Forgets all remembered resolutions.
   mutating func removeAll() {
     resolutions.removeAll()
+    sources.removeAll()
   }
 }
 

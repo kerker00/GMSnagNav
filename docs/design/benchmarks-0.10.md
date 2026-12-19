@@ -175,3 +175,14 @@ are invisible in normal use.
   builds. They cost nothing while not recorded, and let hosts such as Setzkit and PreCal be
   profiled later without a special build. Anyone who records a host app with Instruments can
   see the interval names.
+
+## Decisions (owner, 2026-12-19)
+
+- **M5 — Budgets:** at 10,000 elements on the Mac and the physical iPad, a drop hover stays
+  within 16 ms per position with up to 1,000 dragged rows; an update after a host change,
+  selection included, stays under 100 ms; the first mount and expanding all stay under
+  500 ms. 50,000 elements get no budget: the README states the measured times. Deep chains
+  beyond 1,000 levels get no time budget but must not crash.
+- **M6 — Fixes for 0.10:** all seven fixes the baseline lists, the two larger ones included
+  (resolving the behavior only for loaded rows, and applying snapshots per changed parent).
+  Each is measured before and after with the same cases.

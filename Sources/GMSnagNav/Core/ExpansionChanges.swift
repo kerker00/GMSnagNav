@@ -33,16 +33,41 @@ extension OutlineTree {
     let collapse = current.subtracting(desired).filter(isExpandable)
     let expand = desired.subtracting(current).filter(isExpandable)
 
-    let collapseOrder = collapse.map { (id: $0, path: indexPath(of: $0)) }
+    let position = displayPositions(of: collapse.union(expand))
+    let collapseOrder = collapse.map { (id: $0, depth: node($0)?.depth ?? 0) }
       .sorted { lhs, rhs in
-        lhs.path.count != rhs.path.count
-          ? lhs.path.count > rhs.path.count
-          : lhs.path.lexicographicallyPrecedes(rhs.path)
+        lhs.depth != rhs.depth
+          ? lhs.depth > rhs.depth
+          : position[lhs.id, default: .max] < position[rhs.id, default: .max]
       }
-    let expandOrder = expand.map { (id: $0, path: indexPath(of: $0)) }
-      .sorted { $0.path.lexicographicallyPrecedes($1.path) }
+    let expandOrder = expand.sorted {
+      position[$0, default: .max] < position[$1, default: .max]
+    }
 
-    return ExpansionChanges(collapse: collapseOrder.map(\.id), expand: expandOrder.map(\.id))
+    return ExpansionChanges(collapse: collapseOrder.map(\.id), expand: expandOrder)
+  }
+
+  /// Numbers `ids` in display (pre-order) order.
+  ///
+  /// A few elements are ordered by their index paths, which cost their depth each. Many elements
+  /// are numbered by one walk of the tree instead: on a deep chain, the index paths of thousands
+  /// of elements would cost the square of its depth.
+  private func displayPositions(of ids: Set<ID>) -> [ID: Int] {
+    guard ids.count > 32 else {
+      let ordered = ids.map { (id: $0, path: indexPath(of: $0)) }
+        .sorted { $0.path.lexicographicallyPrecedes($1.path) }
+      return Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($1.id, $0) })
+    }
+    var positions: [ID: Int] = [:]
+    positions.reserveCapacity(ids.count)
+    var counter = 0
+    var pending = Array(roots.reversed())
+    while positions.count < ids.count, let id = pending.popLast() {
+      if ids.contains(id) { positions[id] = counter }
+      counter += 1
+      pending.append(contentsOf: children(of: id).reversed())
+    }
+    return positions
   }
 
   /// Returns the collapsed ancestors that must be expanded to make an element visible, root first.

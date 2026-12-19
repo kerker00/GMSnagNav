@@ -36,6 +36,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - iOS: while the pointer hovers over the list, the outline keeps the rows shown until they
   change, and a moving drop indicator reconfigures only the two rows that draw it instead of
   every visible row.
+- Expanding or collapsing many elements orders the changes by one walk of the tree instead of
+  an index path per element, which cost the square of the depth on deep chains.
 
 ## [0.9.0] - 2026-12-18
 

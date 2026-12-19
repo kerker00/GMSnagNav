@@ -187,6 +187,7 @@
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
       self.renderer = renderer
       self.locale = locale
+      self.layoutDirection = layoutDirection
       dragTracker.report = renderer.behavior.dragEvents
       let oldTree = tree
       renderer.behavior.reportDuplicateIDs(in: renderer.tree, previous: oldTree)
@@ -238,6 +239,32 @@
       if restoresKeyboardFocus, renderer.behavior.renaming?.renaming.wrappedValue == nil {
         outlineView.window?.makeFirstResponder(outlineView)
       }
+    }
+
+    /// A visible row read its values from the host. When they differ from the ones this update
+    /// used — the host changed its state without a new SwiftUI update of the outline — the
+    /// outline updates once more with values asked for again.
+    private func rowValuesChanged(_ state: OutlineRowState, of id: ID) {
+      guard let renderer, let element = tree.element(id),
+        renderer.behavior.resolvedRowState(of: element) != state, !hostValuesUpdateIsScheduled
+      else { return }
+      hostValuesUpdateIsScheduled = true
+      // On the next pass of the run loop, like SwiftUI's own updates, also while tracking a drag;
+      // not during this one, which may be SwiftUI's update.
+      RunLoop.main.perform(inModes: [.common]) { [weak self] in
+        MainActor.assumeIsolated { self?.updateHostValues() }
+      }
+    }
+
+    private var hostValuesUpdateIsScheduled = false
+    /// The layout direction of the last update, for updates the outline starts itself.
+    private var layoutDirection: LayoutDirection?
+
+    private func updateHostValues() {
+      hostValuesUpdateIsScheduled = false
+      guard var renderer, outlineView != nil else { return }
+      renderer.behavior = renderer.behavior.resolvingHostValues()
+      update(with: renderer, locale: locale, layoutDirection: layoutDirection)
     }
 
     /// Reveals elements the host selects; see `outlineRevealsSelection(_:)`.
@@ -420,10 +447,20 @@
       let session = renderer.behavior.renameSession(for: id, in: tree) { [weak self] in
         self?.takeFocusBack()
       }
-      let badged = OutlineRowChrome(
-        badge: renderer.behavior.badge?(element),
-        accessory: sectionTitle == nil ? renderer.behavior.rowAccessory?(element) ?? nil : nil
-      ) { content }
+      let behavior = renderer.behavior
+      // Remember the values the row is shown with, to compare the row's own reading against.
+      _ = behavior.resolvedRowState(of: element)
+      let readValues = { behavior.liveRowValues(of: element) }
+      let valuesChanged: @MainActor (OutlineRowState) -> Void = { [weak self] state in
+        self?.rowValuesChanged(state, of: id)
+      }
+      let badged = OutlineRowValuesReader(
+        read: readValues, changed: valuesChanged
+      ) { values in
+        OutlineRowChrome(
+          badge: values.state.badge, accessory: sectionTitle == nil ? values.accessory : nil
+        ) { content }
+      }
       let row = AnyView(
         badged.environment(\.outlineRenameSession, session).environment(\.locale, locale))
       // Menu items show in the outline's native menu instead; see `applyContextMenu(to:)`.
@@ -794,10 +831,13 @@
     ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
       let target = target(item: item, childIndex: childIndex)
-      let isPinned = renderer.behavior.isPinned
+      // The host's current pins, read once per drag: rows out of view do not track theirs.
+      let isPinned = renderer.behavior.liveIsPinned ?? renderer.behavior.isPinned
       let sources = dropCache.sources(for: ids) {
         drop.dragSources(ids, tree: tree, isPinned: isPinned)
       }
+      let spans = dropCache.pinnedSpans
+      let tree = tree
       return dropCache.resolution(for: ids, target: target, isCopyRequested: copying) {
         outlineSignposter.withIntervalSignpost(
           "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
@@ -805,7 +845,14 @@
           drop.resolve(
             sources: sources, target: target, tree: tree,
             expanded: renderer.expansion.union(springLoaded), isCopyRequested: copying,
-            isPinned: isPinned, lastPinnedIndices: renderer.behavior.lastPinnedIndices)
+            isPinned: isPinned,
+            lastPinnedIndex: isPinned.map { isPinned in
+              { parent in
+                spans.lastPinnedIndex(in: parent) {
+                  tree.lastPinnedIndex(in: parent, isPinned: isPinned)
+                }
+              }
+            })
         }
       }
     }

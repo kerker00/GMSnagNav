@@ -65,8 +65,8 @@ enum BenchmarkClosures {
     behavior: OutlineBehavior<BenchmarkElement>
   ) -> (tree: OutlineTree<BenchmarkElement>, behavior: OutlineBehavior<BenchmarkElement>) {
     let tree = OutlineTree(roots, children: children)
-    let resolved = behavior.resolvingBadges(in: tree).resolvingPinnedRows(in: tree)
-      .resolvingRowSizingAndAccessories(in: tree).observingHierarchy(in: tree)
+    // Rows ask for their values when they are shown; see `OutlineRowValues`.
+    let resolved = behavior.resolvingHostValues()
     return (tree, resolved)
   }
 

@@ -182,6 +182,7 @@
       dragTracker.report = renderer.behavior.dragEvents
       self.layoutDirection = layoutDirection
       self.locale = locale
+      self.dynamicTypeSize = dynamicTypeSize
       (collectionView as? SnagCollectionView)?.handlesReorderShortcuts =
         renderer.behavior.canReorder != nil
       (collectionView as? SnagCollectionView)?.handlesHierarchyShortcuts =
@@ -424,6 +425,34 @@
       return snapshot
     }
 
+    /// A visible row read its values from the host. When they differ from the ones this update
+    /// used — the host changed its state without a new SwiftUI update of the outline — the
+    /// outline updates once more with values asked for again.
+    private func rowValuesChanged(_ state: OutlineRowState, of id: ID) {
+      guard let renderer, let element = tree.element(id),
+        renderer.behavior.resolvedRowState(of: element) != state, !hostValuesUpdateIsScheduled
+      else { return }
+      hostValuesUpdateIsScheduled = true
+      // On the next pass of the run loop, like SwiftUI's own updates, also while tracking a drag;
+      // not during this one, which may be SwiftUI's update.
+      RunLoop.main.perform(inModes: [.common]) { [weak self] in
+        MainActor.assumeIsolated { self?.updateHostValues() }
+      }
+    }
+
+    private var hostValuesUpdateIsScheduled = false
+    /// The Dynamic Type size of the last update, for updates the outline starts itself.
+    private var dynamicTypeSize = DynamicTypeSize.large
+
+    private func updateHostValues() {
+      hostValuesUpdateIsScheduled = false
+      guard var renderer, collectionView != nil else { return }
+      renderer.behavior = renderer.behavior.resolvingHostValues()
+      update(
+        with: renderer, layoutDirection: layoutDirection, dynamicTypeSize: dynamicTypeSize,
+        locale: locale)
+    }
+
     /// Shows the current content in visible cells, whose elements may have changed in place.
     ///
     /// Cells are matched to elements through the element each cell last showed, not through index
@@ -466,8 +495,9 @@
           childCount: children.count)
       // Sections are rows of the root level, which lists them.
       let sectionTitle = isLevel ? nil : renderer.behavior.sectionTitle(of: id, in: tree)
-      let badge = renderer.behavior.badge?(element)
-      let accessory = renderer.behavior.rowAccessory?(element) ?? nil
+      let behavior = renderer.behavior
+      // Remember the values the row is shown with, to compare the row's own reading against.
+      _ = behavior.resolvedRowState(of: element)
       // The minimum covers the whole row: the cell's vertical margins are part of it.
       let minimumContentHeight: CGFloat =
         if case .content(let minimum) = renderer.behavior.sizing(of: element) {
@@ -495,16 +525,24 @@
       let canIndent = canMoveHierarchy(id, direction: .indent)
       let canOutdent = canMoveHierarchy(id, direction: .outdent)
       let isEditing = renderer.behavior.activeEditing != nil
+      let rowContent = renderer.rowContent(element)
+      let toggle: () -> Void = { [weak self] in self?.toggle(id) }
+      let readValues = { behavior.liveRowValues(of: element) }
+      let valuesChanged: @MainActor (OutlineRowState) -> Void = { [weak self] state in
+        self?.rowValuesChanged(state, of: id)
+      }
       cell.contentConfiguration = UIHostingConfiguration {
-        let content = OutlineRowView(
-          row: row, indentation: renderer.appearance.indentation, isExpanded: row.isExpanded,
-          showsDisclosure: !isLevel,
-          sectionTitle: sectionTitle, badge: badge,
-          accessory: sectionTitle == nil ? accessory : nil,
-          togglesOnTap: togglesOnTap,
-          toggle: { [weak self] in self?.toggle(id) },
-          content: renderer.rowContent(element)
-        )
+        let content = OutlineRowValuesReader(
+          read: readValues, changed: valuesChanged
+        ) { values in
+          OutlineRowView(
+            row: row, indentation: indentation, isExpanded: row.isExpanded,
+            showsDisclosure: !isLevel,
+            sectionTitle: sectionTitle, badge: values.state.badge,
+            accessory: sectionTitle == nil ? values.accessory : nil,
+            togglesOnTap: togglesOnTap, toggle: toggle, content: rowContent
+          )
+        }
         .environment(\.layoutDirection, layoutDirection)
         .environment(\.locale, locale)
         .modifier(
@@ -1212,17 +1250,27 @@
       of ids: [ID], at target: OutlineDropTarget<ID>
     ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
-      let isPinned = renderer.behavior.isPinned
+      // The host's current pins, read once per drag: rows out of view do not track theirs.
+      let isPinned = renderer.behavior.liveIsPinned ?? renderer.behavior.isPinned
       let sources = dropCache.sources(for: ids) {
         drop.dragSources(ids, tree: tree, isPinned: isPinned)
       }
+      let spans = dropCache.pinnedSpans
+      let tree = tree
       return dropCache.resolution(for: ids, target: target) {
         outlineSignposter.withIntervalSignpost(
           "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
         ) {
           drop.resolve(
             sources: sources, target: target, tree: tree, expanded: displayedExpansion,
-            isPinned: isPinned, lastPinnedIndices: renderer.behavior.lastPinnedIndices)
+            isPinned: isPinned,
+            lastPinnedIndex: isPinned.map { isPinned in
+              { parent in
+                spans.lastPinnedIndex(in: parent) {
+                  tree.lastPinnedIndex(in: parent, isPinned: isPinned)
+                }
+              }
+            })
         }
       }
     }

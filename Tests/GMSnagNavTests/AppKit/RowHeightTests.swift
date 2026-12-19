@@ -47,8 +47,7 @@
       if host.usesContentKey {
         behavior.rowContentKey = { [$0.id, host.subtitle($0)] }
       }
-      behavior = behavior.resolvingRowSizingAndAccessories(
-        in: OutlineTree(host.roots, children: \.children))
+      behavior = behavior.resolvingRowSizingAndAccessories()
       coordinator.update(
         with: AppKitOutlineRenderer(
           tree: OutlineTree(host.roots, children: \.children),

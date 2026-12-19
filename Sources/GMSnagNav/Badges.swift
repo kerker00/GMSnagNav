@@ -58,9 +58,11 @@ extension SnagOutline {
   ///
   /// The accessory follows layout direction and does not intercept row gestures or keyboard
   /// focus. Its description is exposed to accessibility; the host's row content is preserved.
-  /// Values are reevaluated when SwiftUI updates the outline, including changes with the same
-  /// identifiers and hierarchy. Read observable status data in the closure or in the host's body
-  /// so SwiftUI can observe it; the outline does not poll or start background work.
+  /// The outline asks for the badges of the rows it shows, not for collapsed or scrolled-away
+  /// elements. Each visible row reads its badge in its own SwiftUI body, so changes to
+  /// observable status data read in the closure show without a new hierarchy. Read observable
+  /// status data in the closure or in the host's body so SwiftUI can observe it; the outline
+  /// does not poll or start background work.
   ///
   /// Apply this modifier directly to the `SnagOutline`, before any other view modifier.
   ///
@@ -73,19 +75,17 @@ extension SnagOutline {
 }
 
 extension OutlineBehavior {
-  /// Evaluate the provider in the SwiftUI body, where reads of observable host status are tracked.
-  func resolvingBadges(in tree: OutlineTree<Element>) -> Self {
-    guard let badge else { return self }
-    var values: [Element.ID: OutlineBadge] = [:]
-    var pending = tree.roots
-    while let id = pending.popLast() {
-      if let element = tree.element(id), let value = badge(element), value.isVisible {
-        values[id] = value
-      }
-      pending.append(contentsOf: tree.children(of: id))
-    }
+  /// Asks for an element's badge once, when a row needs it, and remembers it in `values`.
+  ///
+  /// Visible rows read their badges again in their bodies, where SwiftUI tracks the host state
+  /// they depend on; see `OutlineRowValuesReader`.
+  func resolvingBadges(values: OutlineRowValues<Element.ID> = .init()) -> Self {
+    guard let badge = liveBadge ?? badge else { return self }
     var copy = self
-    copy.badge = { values[$0.id] }
+    copy.liveBadge = badge
+    copy.badge = { element in
+      values.value(\.badges, of: element.id) { Self.visible(badge(element)) }
+    }
     return copy
   }
 }

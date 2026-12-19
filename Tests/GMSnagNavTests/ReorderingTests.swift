@@ -139,7 +139,7 @@ import Testing
       .onOutlineDrop { _, _ in
         performed += 1
         return true
-      }.behavior.resolvingPinnedRows(in: tree)
+      }.behavior.resolvingPinnedRows()
     pinned.toggle()
     #expect(rendered.reorder("c", direction: .up, tree: tree, expanded: []) == initiallyPinned)
     #expect(performed == (initiallyPinned ? 1 : 0))
@@ -154,7 +154,7 @@ import Testing
       .onOutlineDrop { _, _ in
         performed = true
         return true
-      }.behavior.resolvingPinnedRows(in: tree)
+      }.behavior.resolvingPinnedRows()
     #expect(rendered.reorderingProposal(for: "c", direction: .up, tree: tree, expanded: []) != nil)
     pinned = true
     #expect(!rendered.reorder("c", direction: .up, tree: tree, expanded: []))

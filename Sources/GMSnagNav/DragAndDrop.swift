@@ -141,12 +141,12 @@ extension OutlineDropHandler {
   func resolve<Element: Identifiable>(
     sources: [ID], target: OutlineDropTarget<ID>, tree: OutlineTree<Element>,
     expanded: Set<ID>, isCopyRequested: Bool = false, isPinned: ((Element) -> Bool)? = nil,
-    lastPinnedIndices: [ID?: Int]? = nil
+    lastPinnedIndex: ((ID?) -> Int?)? = nil
   ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)?
   where Element.ID == ID {
     guard tree.isValidDropTarget(target) else { return nil }
     return resolve(
-      target: target, tree: tree, isPinned: isPinned, lastPinnedIndices: lastPinnedIndices
+      target: target, tree: tree, isPinned: isPinned, lastPinnedIndex: lastPinnedIndex
     ) { target in
       OutlineDropProposal(
         sources: sources, target: target, tree: tree, expanded: expanded,
@@ -157,13 +157,13 @@ extension OutlineDropHandler {
   /// Shares validation and pin-adjusted redirects with prepared explicit menu proposals.
   func resolve<Element: Identifiable>(
     target: OutlineDropTarget<ID>, tree: OutlineTree<Element>,
-    isPinned: ((Element) -> Bool)?, lastPinnedIndices: [ID?: Int]? = nil,
+    isPinned: ((Element) -> Bool)?, lastPinnedIndex: ((ID?) -> Int?)? = nil,
     proposal makeProposal: (OutlineDropTarget<ID>) -> OutlineDropProposal<ID>
   ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)?
   where Element.ID == ID {
     guard tree.isValidDropTarget(target) else { return nil }
     let target = tree.targetAfterPinnedRows(
-      target, isPinned: isPinned, lastPinnedIndices: lastPinnedIndices)
+      target, isPinned: isPinned, lastPinnedIndex: lastPinnedIndex)
     let proposal = makeProposal(target)
     guard !proposal.draggedIDs.isEmpty else { return nil }
 
@@ -175,7 +175,7 @@ extension OutlineDropHandler {
     case .redirect(let redirected, let operation):
       guard tree.isValidDropTarget(redirected) else { return nil }
       let adjusted = tree.targetAfterPinnedRows(
-        redirected, isPinned: isPinned, lastPinnedIndices: lastPinnedIndices)
+        redirected, isPinned: isPinned, lastPinnedIndex: lastPinnedIndex)
       let proposal = makeProposal(adjusted)
       if adjusted != redirected {
         // A redirect is permission for its exact target. Ask again when pinning changes it;
@@ -208,6 +208,9 @@ struct DropResolutionCache<ID: Hashable & Sendable> {
 
   private var resolutions: [Key: Resolution?] = [:]
   private var sources: [[ID]: [ID]] = [:]
+  /// The pinned span of each parent the drag hovered over. A reference, so resolving a drop can
+  /// fill it while the cache itself is being accessed.
+  private(set) var pinnedSpans = PinnedSpans<ID>()
 
   /// Returns the remembered sources of a drag of `draggedIDs`, or makes and remembers them.
   mutating func sources(for draggedIDs: [ID], make: () -> [ID]) -> [ID] {
@@ -234,6 +237,7 @@ struct DropResolutionCache<ID: Hashable & Sendable> {
   mutating func removeAll() {
     resolutions.removeAll()
     sources.removeAll()
+    pinnedSpans = PinnedSpans()
   }
 }
 

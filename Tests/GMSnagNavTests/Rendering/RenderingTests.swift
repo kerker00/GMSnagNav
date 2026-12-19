@@ -253,6 +253,19 @@
           == .insert(into: nil, at: 0))
     }
 
+    @Test func asksForTheBadgesOfShownRowsOnly() {
+      var asked: Set<String> = []
+      let roots = (0..<500).map { TestItem.leaf("row \($0)") }
+      let window = render(
+        outline(roots).outlineBadge { item in
+          asked.insert(item.id)
+          return .count(1)
+        })
+      defer { window.close() }
+      #expect(!asked.isEmpty)
+      #expect(asked.count < 250)
+    }
+
     @Test func observesStatusChangesWithoutReplacingTheHostsTree() {
       var evaluated: [String] = []
       let window = render(

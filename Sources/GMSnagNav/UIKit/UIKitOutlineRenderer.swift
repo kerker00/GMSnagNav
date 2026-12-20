@@ -1292,23 +1292,18 @@
       let sources = dropCache.sources(for: ids) {
         drop.dragSources(ids, tree: tree, isPinned: isPinned)
       }
-      let spans = dropCache.pinnedSpans
+      let lastPinnedIndex = dropCache.pinnedSpans.lastPinnedIndex(in: tree, isPinned: isPinned)
+      let expanded = displayedExpansion
       let tree = tree
+      // Plain values and no nested closures here: the Swift 6.2 compiler crashes in its
+      // sendability analysis on the nested form.
       return dropCache.resolution(for: ids, target: target) {
-        outlineSignposter.withIntervalSignpost(
-          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
-        ) {
-          drop.resolve(
-            sources: sources, target: target, tree: tree, expanded: displayedExpansion,
-            isPinned: isPinned,
-            lastPinnedIndex: isPinned.map { isPinned in
-              { parent in
-                spans.lastPinnedIndex(in: parent) {
-                  tree.lastPinnedIndex(in: parent, isPinned: isPinned)
-                }
-              }
-            })
-        }
+        let signpost = outlineSignposter.beginInterval(
+          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged")
+        defer { outlineSignposter.endInterval("Drop resolution", signpost) }
+        return drop.resolve(
+          sources: sources, target: target, tree: tree, expanded: expanded,
+          isPinned: isPinned, lastPinnedIndex: lastPinnedIndex)
       }
     }
 

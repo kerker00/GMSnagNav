@@ -72,4 +72,14 @@ final class PinnedSpans<ID: Hashable> {
     lastPinnedIndices[parent] = .some(index)
     return index
   }
+
+  /// Finds the last pinned child of a parent in `tree`, remembered here; `nil` without pins.
+  func lastPinnedIndex<Element: Identifiable>(
+    in tree: OutlineTree<Element>, isPinned: ((Element) -> Bool)?
+  ) -> ((ID?) -> Int?)? where Element.ID == ID, ID: Sendable {
+    guard let isPinned else { return nil }
+    return { parent in
+      self.lastPinnedIndex(in: parent) { tree.lastPinnedIndex(in: parent, isPinned: isPinned) }
+    }
+  }
 }

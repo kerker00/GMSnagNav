@@ -829,7 +829,8 @@ final class SidebarUITests: XCTestCase {
         .firstMatch
       XCTAssertTrue(field.waitForExistence(timeout: 5))
       field.typeText("Fresh Section\n")
-      XCTAssertTrue(row("Fresh Section").waitForExistence(timeout: 5), "The new section kept its name")
+      XCTAssertTrue(
+        row("Fresh Section").waitForExistence(timeout: 5), "The new section kept its name")
       // The same from the navigation bar's Add menu.
       app.navigationBars.buttons["Add"].firstMatch.tap()
       app.buttons["New Section"].firstMatch.tap()
@@ -837,7 +838,8 @@ final class SidebarUITests: XCTestCase {
         .firstMatch
       XCTAssertTrue(barField.waitForExistence(timeout: 5))
       barField.typeText("Bar Section\n")
-      XCTAssertTrue(row("Bar Section").waitForExistence(timeout: 5), "The section from Add kept its name")
+      XCTAssertTrue(
+        row("Bar Section").waitForExistence(timeout: 5), "The section from Add kept its name")
       select("Work")
       rename("Weekly Report", to: "Renamed Report")
     }

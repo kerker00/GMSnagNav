@@ -60,6 +60,8 @@ public struct OutlineActions<Element: Identifiable> where Element.ID: Sendable {
   /// Builds hierarchical destination items for a fixed set of source identifiers.
   ///
   /// Compute items in your view's body so observable reads participate in SwiftUI updates.
+  /// Every container asks `validate` once per call, so keep it fast: look elements up by
+  /// identifier instead of searching the tree.
   /// Every action reads the model and policies again when chosen. Missing or pinned sources
   /// cancel the entire action; the current selection never replaces the captured sources.
   /// Container drops leave insertion policy to the host, including a drop into the current parent.

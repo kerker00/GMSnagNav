@@ -361,13 +361,16 @@
         return
       }
       let loaded = Set(boxes.values.filter { outlineView.isItemExpanded($0) }.map(\.id))
-      let changes = tree.changes(from: oldTree, loaded: loaded)
-      guard !changes.isEmpty else { return }
-      guard changes.count <= Self.maximumAnimatedChanges else {
-        outlineSignposter.emitEvent("Reload all rows", "\(changes.count) changes")
+      guard
+        let changes = tree.changes(
+          from: oldTree, loaded: loaded, limit: Self.maximumAnimatedChanges)
+      else {
+        outlineSignposter.emitEvent(
+          "Reload all rows", "more than \(Self.maximumAnimatedChanges) changes")
         outlineView.reloadData()
         return
       }
+      guard !changes.isEmpty else { return }
 
       // Starting the update can make AppKit load rows it has not cached yet — for example to ask
       // the delegate which rows are group rows — while its row counts still describe the old
@@ -378,14 +381,14 @@
       tree = newTree
       // From here on the data source answers with the new snapshot; every step keeps the outline
       // consistent with it for the rows it has touched so far.
-      for change in changes {
+      for change in Self.batched(changes) {
         switch change {
-        case .remove(let parent, let index):
+        case .remove(let parent, let indices):
           outlineView.removeItems(
-            at: [index], inParent: parent.map(box(for:)), withAnimation: .effectFade)
-        case .insert(_, let parent, let index):
+            at: indices, inParent: parent.map(box(for:)), withAnimation: .effectFade)
+        case .insert(let parent, let indices):
           outlineView.insertItems(
-            at: [index], inParent: parent.map(box(for:)), withAnimation: .effectFade)
+            at: indices, inParent: parent.map(box(for:)), withAnimation: .effectFade)
         case .move(_, let fromParent, let fromIndex, let toParent, let toIndex):
           outlineView.moveItem(
             at: fromIndex, inParent: fromParent.map(box(for:)),
@@ -395,6 +398,48 @@
         }
       }
       outlineView.endUpdates()
+    }
+
+    /// A step for `NSOutlineView`: like ``OutlineChange``, with runs of removals or insertions
+    /// in one parent combined.
+    enum BatchedChange: Equatable {
+      case remove(parent: ID?, indices: IndexSet)
+      case insert(parent: ID?, indices: IndexSet)
+      case move(id: ID, fromParent: ID?, fromIndex: Int, toParent: ID?, toIndex: Int)
+      case reload(ID)
+    }
+
+    /// Combines consecutive removals, and consecutive insertions, in the same parent.
+    ///
+    /// The diff removes from the back of a level and inserts from the front, so each index of
+    /// such a run is still valid when the whole run is applied at once. One call per run instead
+    /// of one per row saves most of AppKit's bookkeeping for large changes.
+    static func batched(_ changes: [OutlineChange<ID>]) -> [BatchedChange] {
+      var result: [BatchedChange] = []
+      for change in changes {
+        switch (change, result.last) {
+        case (.remove(let parent, let index), .remove(let runParent, var indices))
+        where parent == runParent && indices.first.map({ index < $0 }) == true:
+          indices.insert(index)
+          result[result.count - 1] = .remove(parent: parent, indices: indices)
+        case (.insert(_, let parent, let index), .insert(let runParent, var indices))
+        where parent == runParent && indices.last.map({ index > $0 }) == true:
+          indices.insert(index)
+          result[result.count - 1] = .insert(parent: parent, indices: indices)
+        case (.remove(let parent, let index), _):
+          result.append(.remove(parent: parent, indices: [index]))
+        case (.insert(_, let parent, let index), _):
+          result.append(.insert(parent: parent, indices: [index]))
+        case (.move(let id, let fromParent, let fromIndex, let toParent, let toIndex), _):
+          result.append(
+            .move(
+              id: id, fromParent: fromParent, fromIndex: fromIndex, toParent: toParent,
+              toIndex: toIndex))
+        case (.reload(let id), _):
+          result.append(.reload(id))
+        }
+      }
+      return result
     }
 
     /// Shows the current content in the visible rows, whose elements may have changed in place.

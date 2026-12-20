@@ -17,6 +17,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the selected rows while the outline has the keyboard focus, on macOS and with a hardware
   keyboard on iOS. A rename field keeps the keys, and a menu's Command-Delete keeps working in
   other views.
+- `OutlineEditingToolbar`: "Select" and "Done" for the editing mode on iOS, and the actions for
+  the picked rows as buttons and menus in the bottom bar, like the Files app. Choosing an action,
+  also in a submenu such as a destination menu, ends editing.
 
 ## [0.10.0] - 2026-12-20
 

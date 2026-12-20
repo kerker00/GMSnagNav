@@ -36,3 +36,9 @@
 
 /* Move one row out, directly after its current parent. */
 "Move One Level Up" = "Move One Level Up";
+
+/* Starts picking rows in an outline's editing mode. */
+"Select" = "Select";
+
+/* Ends an outline's editing mode. */
+"Done" = "Done";

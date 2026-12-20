@@ -4,6 +4,7 @@
   /// Outline-specific commands for navigating visible rows and their hierarchy.
   enum OutlineKeyboardAction {
     case previous, next, expand, collapse, activate, toggle, moveUp, moveDown, indent, outdent
+    case delete
   }
 
   /// Non-generic responder for Objective-C key-command selectors.
@@ -119,6 +120,19 @@
         command.allowsAutomaticLocalization = false
         return command
       }
+      // Delete, Forward Delete and Command-Delete reach the host's delete action.
+      + [Self.backspace, UIKeyCommand.inputDelete].flatMap { input in
+        [UIKeyModifierFlags(), .command].map { modifiers in
+          let command = UIKeyCommand(
+            input: input, modifierFlags: modifiers, action: #selector(performOutlineCommand(_:)))
+          command.wantsPriorityOverSystemBehavior = true
+          command.allowsAutomaticLocalization = false
+          return command
+        }
+      }
+
+    /// The input of the Delete (Backspace) key.
+    static let backspace = "\u{8}"
 
     override var keyCommands: [UIKeyCommand]? {
       // Hosted rename fields keep their text input, including spaces and cursor movement.
@@ -188,6 +202,9 @@
     }
 
     func action(for input: String, modifiers: UIKeyModifierFlags = []) -> OutlineKeyboardAction? {
+      if input == Self.backspace || input == UIKeyCommand.inputDelete {
+        return modifiers.isEmpty || modifiers == .command ? .delete : nil
+      }
       if modifiers == [.command, .alternate] {
         switch input {
         case UIKeyCommand.inputUpArrow: return .moveUp

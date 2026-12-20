@@ -168,6 +168,9 @@
         self?.handleHorizontalArrow(forward: forward) ?? false
       }
       (outlineView as? SnagOutlineView)?.onDragExit = { [weak self] in self?.dragExited() }
+      (outlineView as? SnagOutlineView)?.onDelete = { [weak self] in
+        self?.handleDelete() ?? false
+      }
       outlineView.registerForDraggedTypes([Self.draggedRowType])
       outlineView.setDraggingSourceOperationMask([.move, .copy], forLocal: true)
       outlineView.setDraggingSourceOperationMask([], forLocal: false)
@@ -1455,6 +1458,17 @@
           self.renameOwnership.invalidate()
           self.renderer?.behavior.renaming?.renaming.wrappedValue = id
         })
+    }
+
+    /// Runs the host's delete action for the selected rows that remain; returns whether it ran.
+    func handleDelete() -> Bool {
+      guard let renderer, let delete = renderer.behavior.deleteAction else { return false }
+      let selected = selectedIDs(in: renderer.selection).filter(tree.contains)
+      guard !selected.isEmpty else { return false }
+      hierarchyReveal.cancel()
+      cancelRenameRestart()
+      delete(selected)
+      return true
     }
 
     /// Runs the primary action independently of the Return-to-rename behavior.

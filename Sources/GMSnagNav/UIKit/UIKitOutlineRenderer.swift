@@ -789,6 +789,9 @@
     }
 
     func canHandleKeyboardAction(_ action: OutlineKeyboardAction) -> Bool {
+      if action == .delete {
+        return renderer?.behavior.deleteAction != nil && !deletableIDs.isEmpty
+      }
       if action == .previous || action == .next {
         return displayedRows.contains {
           canFocus($0.id)
@@ -819,13 +822,30 @@
         if renderer?.level != nil, tree.isExpandable(id) { return true }
         return renderer?.behavior.primaryAction != nil
           || (!canSelect(id) && !tree.children(of: id).isEmpty)
+      case .delete:
+        return false
       }
+    }
+
+    /// The rows Delete applies to: those picked while editing, otherwise the selected rows,
+    /// limited to the rows this outline or level shows.
+    private var deletableIDs: Set<ID> {
+      guard let renderer else { return [] }
+      let shown = Set(displayedRows.map(\.id))
+      if let editing = renderer.behavior.activeEditing {
+        return editing.selection.wrappedValue.intersection(shown)
+      }
+      return selectedIDs(in: renderer.selection).intersection(shown)
     }
 
     /// Horizontal arrows navigate the hierarchy; Return activates and Space toggles containers.
     func handleKeyboardAction(_ action: OutlineKeyboardAction) {
       guard canHandleKeyboardAction(action) else { return }
       if action != .indent && action != .outdent { hierarchyReveal.cancel() }
+      if action == .delete {
+        renderer?.behavior.deleteAction?(deletableIDs)
+        return
+      }
       if keyboardItemID == nil, action == .previous || action == .next {
         let candidates = displayedRows.filter {
           canFocus($0.id)
@@ -885,6 +905,8 @@
         if !children.isEmpty { toggle(id) } else { activate(id) }
       case .activate:
         if !canSelect(id), !children.isEmpty { toggle(id) } else { activate(id) }
+      case .delete:
+        break
       }
     }
 

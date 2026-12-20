@@ -19,6 +19,9 @@
     var rowsShowHostedMenus = false
     /// Called when a drag leaves the outline; the data source has no such callback.
     var onDragExit: (() -> Void)?
+    /// Called for Delete, Forward Delete and Command-Delete; returns whether the key press was
+    /// handled.
+    var onDelete: (() -> Bool)?
 
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
       super.draggingExited(sender)
@@ -55,6 +58,10 @@
       if ownsKeyboardFocus, isPrimaryAction(event), onPrimaryAction?() == true {
         return true
       }
+      // Before the menu bar sees it, so a menu's Command-Delete still reaches other views.
+      if ownsKeyboardFocus, isDelete(event, modifiers: .command), onDelete?() == true {
+        return true
+      }
       return super.performKeyEquivalent(with: event)
     }
 
@@ -74,6 +81,11 @@
       }
       let isReturn = event.keyCode == 36 || event.keyCode == 76
       if isReturn, modifiers.isEmpty, onReturn?() == true { return }
+      if isDelete(event, modifiers: []) || isDelete(event, modifiers: .command),
+        onDelete?() == true
+      {
+        return
+      }
       if modifiers.isEmpty, event.keyCode == 123 || event.keyCode == 124 {
         let isRight = event.keyCode == 124
         let forward =
@@ -112,6 +124,13 @@
         .subtracting([.numericPad, .function, .capsLock])
       return modifiers == .command
         && (event.keyCode == 125 || event.charactersIgnoringModifiers?.lowercased() == "o")
+    }
+
+    /// Delete (Backspace) or Forward Delete with exactly the given modifiers.
+    private func isDelete(_ event: NSEvent, modifiers expected: NSEvent.ModifierFlags) -> Bool {
+      let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        .subtracting([.numericPad, .function, .capsLock])
+      return modifiers == expected && (event.keyCode == 51 || event.keyCode == 117)
     }
 
     private func reorderingDirection(_ event: NSEvent) -> OutlineReorderDirection? {

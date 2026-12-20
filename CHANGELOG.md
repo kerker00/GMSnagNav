@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `outlineMultipleSelection(_:)`: on macOS, Command-click and Shift-click select several rows of
+  an outline with single selection, while the single selection keeps naming the element whose
+  detail is shown. One row selects and opens as before. Context menus, the primary action and
+  the delete action receive all selected rows. iOS keeps single selection.
+- `outlineDeleteAction(_:)`: Delete, Forward Delete and Command-Delete run the host's action for
+  the selected rows while the outline has the keyboard focus, on macOS and with a hardware
+  keyboard on iOS. A rename field keeps the keys, and a menu's Command-Delete keeps working in
+  other views.
+
 ## [0.10.0] - 2026-12-20
 
 Large trees. GMSnagNav is now measured with trees of 1,000, 10,000 and 50,000 elements, flat,

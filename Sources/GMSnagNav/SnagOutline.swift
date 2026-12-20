@@ -141,6 +141,7 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
   /// The content and behavior of the view.
   public var body: some View {
     let (tree, behavior) = resolvedTreeAndBehavior()
+    let selection = effectiveSelection
     #if os(macOS)
       AppKitOutlineRenderer(
         tree: tree,
@@ -153,6 +154,7 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
       )
       .modifier(EmptySpaceContextMenu(selection: selection, behavior: behavior))
       .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+      .modifier(OutlineSelectedRowsSync(selection: self.selection, rows: behavior.selectedRows))
     #else
       Group {
         if let drillDown = behavior.drillDown,
@@ -188,6 +190,7 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
           WindowSizeClassReader(isCompact: $windowIsCompact)
         }
       }
+      .modifier(OutlineSelectedRowsSync(selection: self.selection, rows: behavior.selectedRows))
     #endif
   }
 }
@@ -320,6 +323,10 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var drillDown: OutlineDrillDownHandler<Element>?
   /// Selecting several rows for actions on iOS; see `outlineEditing(_:selection:canSelect:)`.
   var editing: OutlineEditing<Element>?
+  /// All selected rows beside the shown element; see `outlineMultipleSelection(_:)`.
+  var selectedRows: Binding<Set<Element.ID>>?
+  /// Deletes the selected rows from the keyboard; see `outlineDeleteAction(_:)`.
+  var deleteAction: ((Set<Element.ID>) -> Void)?
 
   func canSelect(_ element: Element) -> Bool {
     isSelectable?(element) ?? true

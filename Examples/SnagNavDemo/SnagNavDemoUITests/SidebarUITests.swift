@@ -670,6 +670,12 @@ final class SidebarUITests: XCTestCase {
 
   private func search(_ text: String) {
     let field = app.searchFields.firstMatch
+    #if os(macOS)
+      // The field appears with Shift-Command-F.
+      if !field.waitForExistence(timeout: 2) {
+        app.typeKey("f", modifierFlags: [.command, .shift])
+      }
+    #endif
     XCTAssertTrue(field.waitForExistence(timeout: 5), "No search field")
     // Right after launch, the first keystrokes can get lost; type until the field has the text.
     for _ in 0..<3 where (field.value as? String) != text {

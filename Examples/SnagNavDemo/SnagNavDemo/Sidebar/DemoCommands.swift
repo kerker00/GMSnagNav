@@ -7,6 +7,8 @@ struct SidebarActions {
   let newDocument: () -> Void
   /// Deletes the selected items, or `nil` while nothing is selected.
   let deleteSelection: (() -> Void)?
+  /// Shows or hides the search field.
+  let toggleSearch: () -> Void
   let expandAll: () -> Void
   let collapseAll: () -> Void
   let pinsLeadingRows: Binding<Bool>
@@ -45,9 +47,16 @@ struct DemoCommands: Commands {
     }
 
     CommandGroup(after: .pasteboard) {
-      // No Command-Delete: in the name field it deletes to the start of the line.
+      // No Command-Delete here: in the name field it deletes to the start of the line. The
+      // outline's `outlineDeleteAction` handles Delete and Command-Delete while it has the focus.
       Button("Delete") { actions?.deleteSelection?() }
         .disabled(actions?.deleteSelection == nil)
+    }
+
+    CommandGroup(after: .textEditing) {
+      Button("Search Library") { actions?.toggleSearch() }
+        .keyboardShortcut("f", modifiers: [.command, .shift])
+        .disabled(actions == nil)
     }
 
     CommandGroup(after: .sidebar) {

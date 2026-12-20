@@ -6,8 +6,8 @@ import SwiftUI
 /// Selection and expansion are plain bindings owned by the app: the expand and collapse commands
 /// and the "reveal new item" behavior simply change the `expansion` set.
 ///
-/// Searching filters the outline through its children closure, without copying the library, and
-/// turns dragging off: positions among the matches say nothing about positions in the library.
+/// Searching is `outlineSearch`: the outline shows the matches and the folders that lead to them,
+/// one list per level on iPhone, and turns dragging off. Shift-Command-F shows and hides the field.
 ///
 /// On macOS, the sidebar's actions sit in a bottom bar, following Mario Guzmán's sidebar
 /// guidelines: the toolbar above a sidebar keeps only the sidebar toggle. On iOS they stay in the
@@ -24,6 +24,7 @@ struct SidebarView: View {
   @State private var pendingNavigation: OutlineNavigationRequest<LibraryItem.ID>?
   @Binding var expansion: Set<LibraryItem.ID>
   @Binding var searchText: String
+  @Binding var isSearchShown: Bool
   @Binding var renamingID: LibraryItem.ID?
   let outlineActions: OutlineActions<LibraryItem>
   let menuAvailability: () -> Bool
@@ -31,8 +32,6 @@ struct SidebarView: View {
   let onError: (Error) -> Void
   @Environment(\.locale) private var locale
 
-  /// The expansion while searching, so the user's own expansion survives the search.
-  @State private var searchExpansion: Set<LibraryItem.ID> = []
   @State private var didSetInitialExpansion = false
   @State private var openedDocument: String?
   /// Items waiting for the user to confirm their deletion, because they contain other items.
@@ -68,7 +67,8 @@ struct SidebarView: View {
       // selection follows. Only while it is in use: writing it on every click would update the
       // whole window a second time.
       .onChange(of: selection) { _, selected in
-        guard allowsMultipleSelection else { return }
+        // On macOS, `outlineMultipleSelection` keeps the rows in step itself.
+        guard allowsMultipleSelection, !Self.isMac else { return }
         if let selected {
           if selectedIDs != [selected] { selectedIDs = [selected] }
         } else if selectedIDs.count == 1 {
@@ -85,16 +85,6 @@ struct SidebarView: View {
         Button("OK", role: .cancel) {}
       } message: { id in
         Text(library.path(to: id).joined(separator: " › "))
-      }
-      .searchable(text: $searchText, placement: .sidebar, prompt: "Search")
-      .onChange(of: searchText) {
-        // Open every folder on the way to a match; the user may still close them.
-        searchExpansion = matchingIDs.filter { library.item($0)?.isFolder == true }
-        // Back in the whole library, the selection may sit in a collapsed folder: show it, unless
-        // a navigation from the detail view cleared the search and reveals it already.
-        if !isSearching, pendingNavigation == nil, let selection, library.item(selection) != nil {
-          pendingNavigation = .reveal(selection)
-        }
       }
       .onChange(of: navigationRequest, initial: true) {
         guard let navigationRequest else { return }
@@ -119,7 +109,7 @@ struct SidebarView: View {
       }
       #if os(iOS)
         .toolbar {
-          ToolbarItem { selectButton }
+          editingToolbar
           if !isEditing {
             ToolbarItemGroup {
               Menu {
@@ -134,7 +124,6 @@ struct SidebarView: View {
               }
             }
           }
-          editingBar
         }
       #endif
       .alert(
@@ -169,6 +158,14 @@ struct SidebarView: View {
       #endif
   }
 
+  private static var isMac: Bool {
+    #if os(macOS)
+      true
+    #else
+      false
+    #endif
+  }
+
   /// Whether rows offer a context menu; UI tests of dragging launch without it.
   private static let showsContextMenus = !CommandLine.arguments.contains("-disable-context-menus")
 
@@ -181,6 +178,7 @@ struct SidebarView: View {
     return SidebarActions(
       newSection: { newSection() }, newFolder: { newFolder() }, newDocument: { newDocument() },
       deleteSelection: delete,
+      toggleSearch: { isSearchShown.toggle() },
       expandAll: { expandAll() }, collapseAll: { collapseAll() },
       pinsLeadingRows: Binding(
         get: { library.pinsLeadingRows }, set: { library.pinsLeadingRows = $0 }))
@@ -216,31 +214,16 @@ struct SidebarView: View {
   }
 
   #if os(iOS)
-    /// Starts and ends picking rows; each start begins with nothing picked.
-    private var selectButton: some View {
-      Button(isEditing ? "Done" : "Select") {
-        withAnimation { isEditing.toggle() }
-        picked = []
-      }
-      .accessibilityIdentifier("sidebar-select")
-    }
-
-    /// The actions for the picked rows, at the bottom like in the Files app.
-    @ToolbarContentBuilder private var editingBar: some ToolbarContent {
-      if isEditing {
-        ToolbarItemGroup(placement: .bottomBar) {
-          Menu {
-            OutlineMenuItems(transferMenus(for: picked))
-          } label: {
-            Label("Move", systemImage: "folder")
-          }
-          .disabled(picked.isEmpty)
-          Spacer()
-          Button("Delete", systemImage: "trash", role: .destructive) {
-            requestDelete(Array(picked))
-          }
-          .disabled(picked.isEmpty)
-        }
+    /// Select and Done, and Move and Delete for the picked rows at the bottom, like the Files app.
+    private var editingToolbar: OutlineEditingToolbar<LibraryItem.ID> {
+      OutlineEditingToolbar(isEditing: $isEditing, selection: $picked, locale: locale) { ids in
+        [
+          .menu("Move", systemImage: "folder", children: transferMenus(for: ids)),
+          .divider,
+          .action("Delete", systemImage: "trash", role: .destructive) {
+            requestDelete(Array(ids))
+          },
+        ]
       }
     }
   #endif
@@ -308,6 +291,15 @@ struct SidebarView: View {
           .help("Delete the selected items")
           .accessibilityLabel("Delete")
 
+          Button {
+            isSearchShown.toggle()
+          } label: {
+            Image(systemName: "magnifyingglass")
+              .frame(width: 31, height: 18)
+          }
+          .help("Search the library (⇧⌘F)")
+          .accessibilityLabel("Search")
+
           Spacer()
           Text(dragStatus ?? versionText)
             .font(.caption)
@@ -336,7 +328,8 @@ struct SidebarView: View {
     !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
-  /// The items whose names match the search, and the folders that lead to them.
+  /// The items whose names match the search, and the folders that lead to them; for the badges,
+  /// which count only matching items while searching.
   private var matchingIDs: Set<LibraryItem.ID> {
     let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     var result: Set<LibraryItem.ID> = []
@@ -378,21 +371,35 @@ struct SidebarView: View {
 
   private var outline: some View {
     let matches = isSearching ? matchingIDs : nil
-    let roots = library.roots.filter { matches?.contains($0.id) ?? true }
-    let children: (LibraryItem) -> [LibraryItem]? = { item in
-      item.children?.filter { matches?.contains($0.id) ?? true }
-    }
-    let expansion = isSearching ? $searchExpansion : $expansion
-    // The same outline either way; only the kind of selection differs.
-    let base =
-      allowsMultipleSelection
-      ? SnagOutline(
-        roots, children: children, selection: multipleSelectionBinding, expansion: expansion,
-        rowContent: row)
-      : SnagOutline(
+    let roots = library.roots
+    let children: (LibraryItem) -> [LibraryItem]? = \.children
+    let expansion = $expansion
+    // The same outline either way; only the kind of selection differs. macOS keeps single
+    // selection and adds Command- and Shift-click with `outlineMultipleSelection`, so the detail
+    // keeps showing; iPad selects several rows with a set.
+    #if os(macOS)
+      let single = SnagOutline(
         roots, children: children, selection: $selection, expansion: expansion, rowContent: row)
+      let base = allowsMultipleSelection ? single.outlineMultipleSelection($selectedIDs) : single
+    #else
+      let base =
+        allowsMultipleSelection
+        ? SnagOutline(
+          roots, children: children, selection: multipleSelectionBinding, expansion: expansion,
+          rowContent: row)
+        : SnagOutline(
+          roots, children: children, selection: $selection, expansion: expansion, rowContent: row)
+    #endif
     let outline =
       base
+      .outlineSearch(text: $searchText, isPresented: $isSearchShown, prompt: "Search") {
+        item, text in
+        item.name.localizedStandardContains(text)
+      } title: { item in
+        item.name
+      }
+      // Delete, Forward Delete and Command-Delete while the outline has the focus.
+      .outlineDeleteAction { ids in requestDelete(Array(ids)) }
       // iPhone: one folder at a time, like the Files app; each folder gets its own title and +.
       .outlineDrillDown(path: $drillDownPath) { level in
         level
@@ -406,7 +413,7 @@ struct SidebarView: View {
           }
           .toolbar {
             #if os(iOS)
-              ToolbarItem { selectButton }
+              editingToolbar
             #endif
             if !isEditing {
               ToolbarItem {
@@ -424,7 +431,6 @@ struct SidebarView: View {
             }
           }
           #if os(iOS)
-            .toolbar { editingBar }
             // While picking rows, Done ends editing; the way back returns with it.
             .navigationBarBackButtonHidden(isEditing)
           #endif

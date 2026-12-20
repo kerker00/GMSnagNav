@@ -18,6 +18,8 @@ struct ContentView: View {
   @State private var navigationRequest: OutlineNavigationRequest<LibraryItem.ID>?
   @State private var expansion: Set<LibraryItem.ID> = []
   @State private var searchText = ""
+  /// Whether the search field is shown; Shift-Command-F and the bottom bar toggle it on macOS.
+  @State private var isSearchShown = false
   @State private var renamingID: LibraryItem.ID?
   @State private var menuActive = false
   @State private var menuGeneration = UUID()
@@ -71,7 +73,8 @@ struct ContentView: View {
       selection: $selection, selectedIDs: $selectedIDs,
       allowsMultipleSelection: allowsMultipleSelection, navigationRequest: $navigationRequest,
       expansion: $expansion,
-      searchText: $searchText, renamingID: $renamingID, outlineActions: outlineActions,
+      searchText: $searchText, isSearchShown: $isSearchShown, renamingID: $renamingID,
+      outlineActions: outlineActions,
       menuAvailability: menuAvailability, onActionResult: handleAction, onError: show)
   }
 

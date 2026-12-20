@@ -93,7 +93,7 @@ Add the package with Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.11.0")
+    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.11.1")
 ]
 ```
 
@@ -293,7 +293,7 @@ visibility. See
 
 ## Roadmap
 
-The latest published release is [0.11.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.11.0).
+The latest published release is [0.11.1](https://github.com/kerker00/GMSnagNav/releases/tag/0.11.1).
 It adds a search field whose matches the outline shows itself, in the tree and on every level of
 the iPhone navigation; Command- and Shift-click selection beside the shown element on macOS; a
 delete key action; and a ready-made Select toolbar for the iOS editing mode. The previous
@@ -314,6 +314,7 @@ between milestones as integration and measurements reveal needs.
 | **0.9.0** | Released | Drag sessions and summary previews: `onOutlineDrag(_:)` reports the start and exactly one end of every drag with its outcome, and `outlineDragPreview(_:)` shows one image for a whole drag, with the platform's row images as fallback. |
 | **0.10.0** | Released | Large trees: benchmarks with 1,000, 10,000 and 50,000 elements in four shapes, optimizations where they showed a need, signposts for Instruments, and the tested sizes with their times. |
 | **0.11.0** | Released | Sidebar search and actions: `outlineSearch` with matches in the tree and per drill-down level, `outlineMultipleSelection` beside the shown element on macOS, `outlineDeleteAction` for Delete and Command-Delete, and `OutlineEditingToolbar` for the iOS editing mode. |
+| **0.11.1** | Released | `OutlineLabel` icons line up with the title in multi-line rows on iOS; builds with Xcode 26.6 again. |
 | **0.11.x** | Next planned | Proven host integration: two host apps move their outlines to the current release, with checks of rapid model changes, failed performers, undo and deleted selections in real use; VoiceOver, large text and keyboard workflows verified on devices. Fixes they need ship as patch releases. |
 | **0.12.x** | Planned | API review for 1.0: documented callback isolation and reentrancy, caching and invalidation, failure results, tested size limits, host examples for atomic moves, undo and error reporting, a support matrix and migration guidance. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |

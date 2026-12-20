@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-20
+
+### Fixed
+
+- On iOS, the icon of an `OutlineLabel` with a subtitle or wrapping lines lines up with the
+  title's first line instead of the middle of all lines, as in native lists. This also holds when
+  a host's label style adds lines below the title. Size, color and the text column stay as
+  before; single-line labels and macOS are unchanged.
+- Builds with Xcode 26.6 (Swift 6.3.3) again: its compiler crashed in drop resolution since 0.10.0.
+  Released with 0.11.0, recorded here.
+
 ## [0.11.0] - 2026-12-20
 
 Sidebar search and actions, from the Setzkit sidebar, so every host gets them.
@@ -485,7 +496,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.11.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.11.1...HEAD
+[0.11.1]: https://github.com/kerker00/GMSnagNav/compare/0.11.0...0.11.1
 [0.11.0]: https://github.com/kerker00/GMSnagNav/compare/0.10.0...0.11.0
 [0.10.0]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/kerker00/GMSnagNav/compare/0.8.0...0.9.0

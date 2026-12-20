@@ -118,12 +118,22 @@ struct OutlineTree<Element: Identifiable> {
 
 extension OutlineTree {
   /// The level currently being walked: the children of one parent.
-  private struct Level {
+  ///
+  /// A class, so the walk updates a level in place. Host code calls this generic code without
+  /// specializing it, and copying a generic struct goes through its value witnesses each time.
+  private final class Level {
     let parent: ID?
     let depth: Int
     let elements: [Element]
     var position = 0
     var kept: [ID] = []
+
+    init(parent: ID?, depth: Int, elements: [Element]) {
+      self.parent = parent
+      self.depth = depth
+      self.elements = elements
+      kept.reserveCapacity(elements.count)
+    }
   }
 
   /// Walks the tree depth-first in pre-order.
@@ -134,14 +144,15 @@ extension OutlineTree {
     _ roots: [Element], children: (Element) -> [Element]?
   ) -> (roots: [ID], nodes: [ID: Node], duplicateIDs: Set<ID>) {
     var nodes: [ID: Node] = [:]
+    nodes.reserveCapacity(roots.count)
     var duplicateIDs: Set<ID> = []
     var rootIDs: [ID] = []
     var stack = [Level(parent: nil, depth: 0, elements: roots)]
 
-    while let top = stack.indices.last {
-      guard stack[top].position < stack[top].elements.count else {
+    while let level = stack.last {
+      guard level.position < level.elements.count else {
         // The level is complete: attach the kept identifiers to their parent.
-        let level = stack.removeLast()
+        stack.removeLast()
         if let parent = level.parent {
           nodes[parent]?.children = level.kept
         } else {
@@ -150,24 +161,24 @@ extension OutlineTree {
         continue
       }
 
-      let element = stack[top].elements[stack[top].position]
-      stack[top].position += 1
+      let element = level.elements[level.position]
+      level.position += 1
       let id = element.id
-      guard nodes[id] == nil else {
+      // Reserve the identifier before descending so repeats inside the subtree are detected.
+      // Leaves keep `children == nil`; containers get their children once their level completes.
+      // One dictionary access per element: a repeat puts the first occurrence back.
+      let node = Node(
+        element: element, parent: level.parent, index: level.kept.count, depth: level.depth,
+        children: nil)
+      if let first = nodes.updateValue(node, forKey: id) {
+        nodes[id] = first
         duplicateIDs.insert(id)
         continue
       }
-
-      let depth = stack[top].depth
-      // Reserve the identifier before descending so repeats inside the subtree are detected.
-      // Leaves keep `children == nil`; containers get their children once their level completes.
-      nodes[id] = Node(
-        element: element, parent: stack[top].parent, index: stack[top].kept.count, depth: depth,
-        children: nil)
-      stack[top].kept.append(id)
+      level.kept.append(id)
 
       if let childElements = children(element) {
-        stack.append(Level(parent: id, depth: depth + 1, elements: childElements))
+        stack.append(Level(parent: id, depth: level.depth + 1, elements: childElements))
       }
     }
     return (rootIDs, nodes, duplicateIDs)

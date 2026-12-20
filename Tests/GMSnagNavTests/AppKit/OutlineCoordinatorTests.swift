@@ -17,6 +17,7 @@
       var multiple: Set<String> = []
       var isSelectable: (TestItem) -> Bool = { _ in true }
       var primaryAction: ((Set<String>) -> Void)?
+      var deleteAction: ((Set<String>) -> Void)?
       var appearance = OutlineAppearance()
       var canDrag: ((TestItem) -> Bool)?
       var isPinned: ((TestItem) -> Bool)?
@@ -59,6 +60,7 @@
       var behavior = OutlineBehavior<TestItem>()
       behavior.isSelectable = host.isSelectable
       behavior.primaryAction = host.primaryAction
+      behavior.deleteAction = host.deleteAction
       behavior.canDrag = host.canDrag
       behavior.isPinned = host.isPinned
       behavior.canReorder = host.canReorder
@@ -1069,6 +1071,27 @@
       update()
       #expect(!coordinator.handlePrimaryAction())
       #expect(!activated)
+    }
+
+    @Test func deleteKeyPassesTheSelectedRowsThatRemain() {
+      var deleted: Set<String>?
+      host.deleteAction = { deleted = $0 }
+      host.multiple = ["a", "missing"]
+      update(multipleSelection: true)
+      #expect(coordinator.handleDelete())
+      #expect(deleted == ["a"])
+    }
+
+    @Test func deleteKeyDoesNothingWithoutSelectionOrAction() {
+      host.single = "a"
+      update()
+      #expect(!coordinator.handleDelete())
+      var deleted = false
+      host.deleteAction = { _ in deleted = true }
+      host.single = nil
+      update()
+      #expect(!coordinator.handleDelete())
+      #expect(!deleted)
     }
 
     @Test func actionsLeaveOutSelectedElementsThatWereRemoved() {

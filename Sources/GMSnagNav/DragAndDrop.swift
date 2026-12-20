@@ -233,6 +233,31 @@ struct DropResolutionCache<ID: Hashable & Sendable> {
     return resolution
   }
 
+  /// Resolves a drop of `draggedIDs` at `target` with the host's handler, reusing the sources
+  /// and answers remembered for this drag. `expanded` is read only when the host is asked.
+  ///
+  /// Renderers call this instead of combining the cache and the handler themselves: on their
+  /// main-actor coordinators the Swift 6.2 compiler crashes in its sendability analysis on that
+  /// combination of closures.
+  mutating func resolve<Element: Identifiable>(
+    _ draggedIDs: [ID], target: OutlineDropTarget<ID>, isCopyRequested: Bool = false,
+    with drop: OutlineDropHandler<ID>, tree: OutlineTree<Element>,
+    expanded: @autoclosure () -> Set<ID>, isPinned: ((Element) -> Bool)?
+  ) -> Resolution? where Element.ID == ID {
+    let sources = sources(for: draggedIDs) {
+      drop.dragSources(draggedIDs, tree: tree, isPinned: isPinned)
+    }
+    let lastPinnedIndex = pinnedSpans.lastPinnedIndex(in: tree, isPinned: isPinned)
+    return resolution(for: draggedIDs, target: target, isCopyRequested: isCopyRequested) {
+      let signpost = outlineSignposter.beginInterval(
+        "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(draggedIDs.count) dragged")
+      defer { outlineSignposter.endInterval("Drop resolution", signpost) }
+      return drop.resolve(
+        sources: sources, target: target, tree: tree, expanded: expanded(),
+        isCopyRequested: isCopyRequested, isPinned: isPinned, lastPinnedIndex: lastPinnedIndex)
+    }
+  }
+
   /// Forgets all remembered resolutions.
   mutating func removeAll() {
     resolutions.removeAll()

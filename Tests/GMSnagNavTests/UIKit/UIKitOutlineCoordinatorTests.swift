@@ -15,6 +15,7 @@
       var multiple: Set<String> = []
       var isSelectable: (TestItem) -> Bool = { _ in true }
       var primaryAction: ((Set<String>) -> Void)?
+      var deleteAction: ((Set<String>) -> Void)?
       var springLoading = SpringLoadingBehavior.automatic
       var drop: OutlineDropHandler<String>?
       var trailingSwipeActions: OutlineSwipeActions<String>?
@@ -50,6 +51,7 @@
       var behavior = OutlineBehavior<TestItem>()
       behavior.isSelectable = host.isSelectable
       behavior.primaryAction = host.primaryAction
+      behavior.deleteAction = host.deleteAction
       behavior.drop = host.drop
       behavior.trailingSwipeActions = host.trailingSwipeActions
       behavior.sectionTitle = host.sectionTitle
@@ -611,6 +613,32 @@
       #expect(coordinator.focusedItemID == "folder")
       #expect(host.single == "folder")
       #expect(coordinator.selectedItemIDs == ["folder"])
+    }
+
+    @Test func deleteKeyPassesTheSelectedRow() {
+      var deleted: Set<String>?
+      host.deleteAction = { deleted = $0 }
+      host.single = "b"
+      update()
+      #expect(coordinator.canHandleKeyboardAction(.delete))
+      coordinator.handleKeyboardAction(.delete)
+      #expect(deleted == ["b"])
+    }
+
+    @Test func deleteKeyNeedsAnActionAndASelection() {
+      host.single = "b"
+      update()
+      #expect(!coordinator.canHandleKeyboardAction(.delete))
+      host.deleteAction = { _ in }
+      host.single = nil
+      update()
+      #expect(!coordinator.canHandleKeyboardAction(.delete))
+    }
+
+    @Test func deleteInputsMapToTheDeleteAction() {
+      #expect(collectionView.action(for: SnagCollectionView.backspace) == .delete)
+      #expect(collectionView.action(for: UIKeyCommand.inputDelete, modifiers: .command) == .delete)
+      #expect(collectionView.action(for: SnagCollectionView.backspace, modifiers: .shift) == nil)
     }
 
     @Test func forwardArrowCanEnterANonselectableContainer() {

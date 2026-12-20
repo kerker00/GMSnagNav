@@ -65,9 +65,12 @@ as your drop handler.
 
 ### Search without surprises
 
-A search field in the sidebar helps when there are many items. Show the matches together with the
-containers that lead to them, and turn dragging off while searching — see
-<doc:DragAndDrop#Turn-off-dragging-while-searching>.
+A search field in the sidebar helps when there are many items.
+``SnagOutline/outlineSearch(text:isPresented:prompt:matches:title:)`` shows the matches together
+with the containers that lead to them in a tree, and one list per level in a compact width with
+drill-down, and turns dragging off while searching. Offer a menu command with a shortcut, such as
+Shift-Command-F, that shows and hides the field. If you filter the data yourself instead, turn
+dragging off while searching — see <doc:DragAndDrop#Turn-off-dragging-while-searching>.
 
 When nothing matches, or the sidebar has no items yet, say so with
 ``SnagOutline/outlineEmptyContent(_:)`` rather than leaving the sidebar blank — for example with

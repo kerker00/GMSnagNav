@@ -93,7 +93,7 @@ Add the package with Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.10.0")
+    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.11.0")
 ]
 ```
 
@@ -287,16 +287,18 @@ navigation = .focus()
 
 Reveal opens ancestors and scrolls without changing selection, even when automatic selection
 reveal is disabled. Each new request runs once and clears its binding before completion.
-The host controls search filters and split-view visibility. See
+The host controls its own search filters, if it does not use `outlineSearch`, and split-view
+visibility. See
 [Explicit navigation](Sources/GMSnagNav/GMSnagNav.docc/OutlineNavigation.md).
 
 ## Roadmap
 
-The latest published release is [0.10.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.10.0).
-It measures trees of up to 50,000 elements and makes large outlines faster to update, select,
-scroll and drag; [Tested tree sizes](#tested-tree-sizes) lists the times. The previous release,
-0.9.0, reports when the user starts and stops dragging rows and can show one summary image for a
-whole drag. See the [changelog](CHANGELOG.md#0100---2026-12-20).
+The latest published release is [0.11.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.11.0).
+It adds a search field whose matches the outline shows itself, in the tree and on every level of
+the iPhone navigation; Command- and Shift-click selection beside the shown element on macOS; a
+delete key action; and a ready-made Select toolbar for the iOS editing mode. The previous
+release, 0.10.0, measured trees of up to 50,000 elements and made large outlines faster. See the
+[changelog](CHANGELOG.md#0110---2026-12-20).
 
 Upcoming milestones are proposed scope, not release dates or guarantees. Features may move
 between milestones as integration and measurements reveal needs.
@@ -311,8 +313,9 @@ between milestones as integration and measurements reveal needs.
 | **0.8.0** | Released | Content keys for row heights: on macOS, content-sized rows are measured again only when what their content depends on changes, instead of on every update of the surrounding view. |
 | **0.9.0** | Released | Drag sessions and summary previews: `onOutlineDrag(_:)` reports the start and exactly one end of every drag with its outcome, and `outlineDragPreview(_:)` shows one image for a whole drag, with the platform's row images as fallback. |
 | **0.10.0** | Released | Large trees: benchmarks with 1,000, 10,000 and 50,000 elements in four shapes, optimizations where they showed a need, signposts for Instruments, and the tested sizes with their times. |
-| **0.10.x** | Next planned | Proven host integration: two host apps move their outlines to the current release, with checks of rapid model changes, failed performers, undo and deleted selections in real use; VoiceOver, large text and keyboard workflows verified on devices. Fixes they need ship as patch releases. |
-| **0.11.x** | Planned | API review for 1.0: documented callback isolation and reentrancy, caching and invalidation, failure results, tested size limits, host examples for atomic moves, undo and error reporting, a support matrix and migration guidance. |
+| **0.11.0** | Released | Sidebar search and actions: `outlineSearch` with matches in the tree and per drill-down level, `outlineMultipleSelection` beside the shown element on macOS, `outlineDeleteAction` for Delete and Command-Delete, and `OutlineEditingToolbar` for the iOS editing mode. |
+| **0.11.x** | Next planned | Proven host integration: two host apps move their outlines to the current release, with checks of rapid model changes, failed performers, undo and deleted selections in real use; VoiceOver, large text and keyboard workflows verified on devices. Fixes they need ship as patch releases. |
+| **0.12.x** | Planned | API review for 1.0: documented callback isolation and reentrancy, caching and invalidation, failure results, tested size limits, host examples for atomic moves, undo and error reporting, a support matrix and migration guidance. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
 | **After 1.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads, as an additive release. Host-owned asynchronous loading, if the benchmarks show a need. |
 

@@ -168,6 +168,9 @@
         self?.handleHorizontalArrow(forward: forward) ?? false
       }
       (outlineView as? SnagOutlineView)?.onDragExit = { [weak self] in self?.dragExited() }
+      (outlineView as? SnagOutlineView)?.onDelete = { [weak self] in
+        self?.handleDelete() ?? false
+      }
       outlineView.registerForDraggedTypes([Self.draggedRowType])
       outlineView.setDraggingSourceOperationMask([.move, .copy], forLocal: true)
       outlineView.setDraggingSourceOperationMask([], forLocal: false)
@@ -878,28 +881,9 @@
       let target = target(item: item, childIndex: childIndex)
       // The host's current pins, read once per drag: rows out of view do not track theirs.
       let isPinned = renderer.behavior.liveIsPinned ?? renderer.behavior.isPinned
-      let sources = dropCache.sources(for: ids) {
-        drop.dragSources(ids, tree: tree, isPinned: isPinned)
-      }
-      let spans = dropCache.pinnedSpans
-      let tree = tree
-      return dropCache.resolution(for: ids, target: target, isCopyRequested: copying) {
-        outlineSignposter.withIntervalSignpost(
-          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
-        ) {
-          drop.resolve(
-            sources: sources, target: target, tree: tree,
-            expanded: renderer.expansion.union(springLoaded), isCopyRequested: copying,
-            isPinned: isPinned,
-            lastPinnedIndex: isPinned.map { isPinned in
-              { parent in
-                spans.lastPinnedIndex(in: parent) {
-                  tree.lastPinnedIndex(in: parent, isPinned: isPinned)
-                }
-              }
-            })
-        }
-      }
+      return dropCache.resolve(
+        ids, target: target, isCopyRequested: copying, with: drop, tree: tree,
+        expanded: renderer.expansion.union(springLoaded), isPinned: isPinned)
     }
 
     /// Validates the drop once more and lets the host perform it.
@@ -1455,6 +1439,17 @@
           self.renameOwnership.invalidate()
           self.renderer?.behavior.renaming?.renaming.wrappedValue = id
         })
+    }
+
+    /// Runs the host's delete action for the selected rows that remain; returns whether it ran.
+    func handleDelete() -> Bool {
+      guard let renderer, let delete = renderer.behavior.deleteAction else { return false }
+      let selected = selectedIDs(in: renderer.selection).filter(tree.contains)
+      guard !selected.isEmpty else { return false }
+      hierarchyReveal.cancel()
+      cancelRenameRestart()
+      delete(selected)
+      return true
     }
 
     /// Runs the primary action independently of the Return-to-rename behavior.

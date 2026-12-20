@@ -142,6 +142,12 @@ struct OutlineLevelPresentation<ID: Hashable> {
       .onChange(of: open.count < path.wrappedValue.count, initial: true) { _, isStale in
         if isStale { path.wrappedValue = open }
       }
+      // A search belongs to the level on top; opening or closing a level ends it.
+      .onChange(of: open) {
+        guard let search = behavior.search else { return }
+        if !search.text.wrappedValue.isEmpty { search.text.wrappedValue = "" }
+        if search.isPresented.wrappedValue { search.isPresented.wrappedValue = false }
+      }
       // Rows picked while editing belong to the level on top; another level starts afresh.
       .onChange(of: open) {
         if let editing = behavior.activeEditing, !editing.selection.wrappedValue.isEmpty {
@@ -162,9 +168,77 @@ struct OutlineLevelPresentation<ID: Hashable> {
       }
     }
 
+    /// One level: its renderer, or the matches of a search on the level on top.
+    @ViewBuilder private func level(_ container: ID?, open: [ID]) -> some View {
+      if let search = behavior.search {
+        Group {
+          if container == open.last, let predicate = search.predicate {
+            searchResults(below: container, matching: predicate, search: search)
+          } else {
+            levelRenderer(container, open: open)
+          }
+        }
+        .modifier(OutlineSearchable(search: search))
+      } else {
+        levelRenderer(container, open: open)
+      }
+    }
+
+    /// The matches below a level's container as one list, each with its origin. A container
+    /// opens its own level; other matches select as usual.
+    private func searchResults(
+      below container: ID?, matching predicate: @escaping (Element) -> Bool,
+      search: OutlineSearch<Element>
+    ) -> some View {
+      let hits = tree.searchHits(below: container, matching: predicate, title: search.title)
+      var origins: [ID: String] = [:]
+      for hit in hits { origins[hit.id] = OutlineSearch<Element>.originText(hit.origin) }
+      // Containers keep a (hidden) container role so a tap opens their level.
+      let results = OutlineTree(
+        hits.compactMap { tree.element($0.id) },
+        children: { [tree] element in tree.isExpandable(element.id) ? [] : nil })
+      var behavior = behavior.searching()
+      behavior.revealsSelection = false
+      behavior.navigation = nil
+      behavior.editing = nil
+      behavior.drop = nil
+      let presentation = OutlineLevelPresentation(
+        container: nil,
+        open: { [path, tree] id in
+          path.wrappedValue = (tree.drillDownPath(toShow: id) ?? []) + [id]
+        },
+        close: container.map { container in
+          { [path] in
+            if let index = path.wrappedValue.firstIndex(of: container) {
+              path.wrappedValue = Array(path.wrappedValue.prefix(index))
+            }
+          }
+        })
+      return UIKitOutlineRenderer(
+        tree: results,
+        selection: selection,
+        expansion: .constant([]),
+        behavior: behavior,
+        appearance: appearance,
+        springLoading: springLoading,
+        level: presentation,
+        dragContext: dragContext,
+        inheritedRefresh: refresh,
+        rowContent: { element in
+          rowContent(element).environment(\.outlineSearchOrigin, origins[element.id])
+        }
+      )
+      .overlay {
+        if hits.isEmpty {
+          ContentUnavailableView.search(text: search.query)
+            .allowsHitTesting(false)
+        }
+      }
+    }
+
     /// The renderer of one level; only the level that shows the target of a pending navigation
     /// request handles it.
-    private func level(_ container: ID?, open: [ID]) -> some View {
+    private func levelRenderer(_ container: ID?, open: [ID]) -> some View {
       var behavior = behavior
       // The stack reveals selected elements by opening levels, not by expanding containers.
       behavior.revealsSelection = false

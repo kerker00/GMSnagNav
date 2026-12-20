@@ -7,6 +7,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-20
+
+Sidebar search and actions, from the Setzkit sidebar, so every host gets them.
+
+### Added
+
+- `outlineMultipleSelection(_:)`: on macOS, Command-click and Shift-click select several rows of
+  an outline with single selection, while the single selection keeps naming the element whose
+  detail is shown. One row selects and opens as before. Context menus, the primary action and
+  the delete action receive all selected rows. iOS keeps single selection.
+- `outlineDeleteAction(_:)`: Delete, Forward Delete and Command-Delete run the host's action for
+  the selected rows while the outline has the keyboard focus, on macOS and with a hardware
+  keyboard on iOS. A rename field keeps the keys, and a menu's Command-Delete keeps working in
+  other views.
+- `OutlineEditingToolbar`: "Select" and "Done" for the editing mode on iOS, and the actions for
+  the picked rows as buttons and menus in the bottom bar, like the Files app. Choosing an action,
+  also in a submenu such as a destination menu, ends editing.
+- `outlineSearch(text:isPresented:prompt:matches:title:)`: a search field whose matches the
+  outline shows itself. In a tree, the matches appear with the containers that lead to them,
+  expanded, without changing the host's expansion; when the search ends, the selection stays in
+  view. macOS shows the field above the outline (Escape closes it, Return selects the first
+  match), iOS in the navigation bar. In a compact width with drill-down, each level searches its
+  container and everything below it and lists the matches with their origin, which
+  `OutlineLabel` shows as its subtitle (`EnvironmentValues.outlineSearchOrigin`). Dragging is
+  off while searching. The host shows and hides the field, for example with Shift-Command-F.
+
 ## [0.10.0] - 2026-12-20
 
 Large trees. GMSnagNav is now measured with trees of 1,000, 10,000 and 50,000 elements, flat,
@@ -459,7 +485,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.10.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.11.0...HEAD
+[0.11.0]: https://github.com/kerker00/GMSnagNav/compare/0.10.0...0.11.0
 [0.10.0]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/kerker00/GMSnagNav/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/kerker00/GMSnagNav/compare/0.7.0...0.8.0

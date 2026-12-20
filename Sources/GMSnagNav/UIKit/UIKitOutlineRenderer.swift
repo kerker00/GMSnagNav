@@ -789,6 +789,9 @@
     }
 
     func canHandleKeyboardAction(_ action: OutlineKeyboardAction) -> Bool {
+      if action == .delete {
+        return renderer?.behavior.deleteAction != nil && !deletableIDs.isEmpty
+      }
       if action == .previous || action == .next {
         return displayedRows.contains {
           canFocus($0.id)
@@ -819,13 +822,30 @@
         if renderer?.level != nil, tree.isExpandable(id) { return true }
         return renderer?.behavior.primaryAction != nil
           || (!canSelect(id) && !tree.children(of: id).isEmpty)
+      case .delete:
+        return false
       }
+    }
+
+    /// The rows Delete applies to: those picked while editing, otherwise the selected rows,
+    /// limited to the rows this outline or level shows.
+    private var deletableIDs: Set<ID> {
+      guard let renderer else { return [] }
+      let shown = Set(displayedRows.map(\.id))
+      if let editing = renderer.behavior.activeEditing {
+        return editing.selection.wrappedValue.intersection(shown)
+      }
+      return selectedIDs(in: renderer.selection).intersection(shown)
     }
 
     /// Horizontal arrows navigate the hierarchy; Return activates and Space toggles containers.
     func handleKeyboardAction(_ action: OutlineKeyboardAction) {
       guard canHandleKeyboardAction(action) else { return }
       if action != .indent && action != .outdent { hierarchyReveal.cancel() }
+      if action == .delete {
+        renderer?.behavior.deleteAction?(deletableIDs)
+        return
+      }
       if keyboardItemID == nil, action == .previous || action == .next {
         let candidates = displayedRows.filter {
           canFocus($0.id)
@@ -885,6 +905,8 @@
         if !children.isEmpty { toggle(id) } else { activate(id) }
       case .activate:
         if !canSelect(id), !children.isEmpty { toggle(id) } else { activate(id) }
+      case .delete:
+        break
       }
     }
 
@@ -1267,27 +1289,9 @@
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
       // The host's current pins, read once per drag: rows out of view do not track theirs.
       let isPinned = renderer.behavior.liveIsPinned ?? renderer.behavior.isPinned
-      let sources = dropCache.sources(for: ids) {
-        drop.dragSources(ids, tree: tree, isPinned: isPinned)
-      }
-      let spans = dropCache.pinnedSpans
-      let tree = tree
-      return dropCache.resolution(for: ids, target: target) {
-        outlineSignposter.withIntervalSignpost(
-          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
-        ) {
-          drop.resolve(
-            sources: sources, target: target, tree: tree, expanded: displayedExpansion,
-            isPinned: isPinned,
-            lastPinnedIndex: isPinned.map { isPinned in
-              { parent in
-                spans.lastPinnedIndex(in: parent) {
-                  tree.lastPinnedIndex(in: parent, isPinned: isPinned)
-                }
-              }
-            })
-        }
-      }
+      return dropCache.resolve(
+        ids, target: target, with: drop, tree: tree, expanded: displayedExpansion,
+        isPinned: isPinned)
     }
 
     /// Resolves the drop of `ids` at the position under the finger and records for the session

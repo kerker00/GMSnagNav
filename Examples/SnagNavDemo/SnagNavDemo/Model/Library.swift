@@ -27,7 +27,13 @@ final class Library {
     }
   }
 
-  private(set) var roots: [LibraryItem]
+  private(set) var roots: [LibraryItem] {
+    didSet { lookup = nil }
+  }
+  /// Where every item is, built on first use after a change. Menus and drag validation ask for
+  /// items once per destination, so a search of the whole tree per question adds up: with
+  /// 10,000 items and a thousand folders, one "Move to" menu took about two seconds.
+  @ObservationIgnored private var lookup: [LibraryItem.ID: Entry]?
   private(set) var pinnedIDs: Set<LibraryItem.ID> = []
   /// The folders the sidebar opens with, such as every folder of a generated benchmark library.
   var initialExpansion: Set<LibraryItem.ID> = []
@@ -51,7 +57,7 @@ final class Library {
   // MARK: Queries
 
   func item(_ id: LibraryItem.ID) -> LibraryItem? {
-    Self.find(id, in: roots)
+    entries[id]?.item
   }
 
   /// The number of items in the whole library.
@@ -79,12 +85,18 @@ final class Library {
 
   /// The folder that contains the item, or `nil` at the root level.
   func parent(of id: LibraryItem.ID) -> LibraryItem.ID? {
-    Self.location(of: id, in: roots)?.parent
+    entries[id]?.parent
   }
 
   /// The names from the root down to the item, e.g. `["Work", "Clients", "Brief.md"]`.
   func path(to id: LibraryItem.ID) -> [String] {
-    Self.path(to: id, in: roots) ?? []
+    var names: [String] = []
+    var current: LibraryItem.ID? = id
+    while let id = current, let entry = entries[id] {
+      names.append(entry.item.name)
+      current = entry.parent
+    }
+    return names.reversed()
   }
 
   /// All folders in depth-first order with their nesting depth, for "Move to…" menus.
@@ -108,7 +120,7 @@ final class Library {
   /// outline views report insertion points. Moving within the same parent is adjusted for that.
   func move(_ id: LibraryItem.ID, into folder: LibraryItem.ID?, at index: Int? = nil) throws {
     try validateMove(id, into: folder)
-    let source = Self.location(of: id, in: roots)
+    let source = entries[id].map { (parent: $0.parent, index: $0.index) }
     guard let item = Self.remove(id, from: &roots) else { throw MoveError.itemNotFound }
 
     var insertionIndex = index
@@ -166,7 +178,7 @@ final class Library {
     if target.isFolder { return movesSections ? .reject : .accept(operation) }
 
     // Documents cannot contain items: dropping onto one inserts right after it instead.
-    guard let location = Self.location(of: parent, in: roots) else { return .reject }
+    guard let location = entries[parent] else { return .reject }
     if movesSections, location.parent != nil { return .reject }
     return .redirect(
       to: .insert(into: location.parent, at: location.index + 1), operation: operation)
@@ -227,40 +239,53 @@ final class Library {
     if moved.isSection { throw MoveError.sectionsStayAtTopLevel }
     guard let target = item(folder) else { throw MoveError.itemNotFound }
     guard target.isFolder else { throw MoveError.targetIsNotAFolder }
-    if folder == id || Self.path(to: folder, in: item(id)?.children ?? []) != nil {
-      throw MoveError.wouldCreateCycle
+    if isAncestor(id, of: folder) { throw MoveError.wouldCreateCycle }
+  }
+}
+
+// MARK: - Lookup
+
+extension Library {
+  /// An item with its place in the tree.
+  struct Entry {
+    let item: LibraryItem
+    let parent: LibraryItem.ID?
+    let index: Int
+  }
+
+  private var entries: [LibraryItem.ID: Entry] {
+    // Read the tree every time, so views that ask for an item still follow its changes.
+    let roots = roots
+    if let lookup { return lookup }
+    // Built without recursion, so deep chains need no deep call stack here.
+    var built: [LibraryItem.ID: Entry] = [:]
+    var pending: [(items: [LibraryItem], parent: LibraryItem.ID?)] = [(roots, nil)]
+    while let (items, parent) = pending.popLast() {
+      for (index, item) in items.enumerated() {
+        built[item.id] = Entry(item: item, parent: parent, index: index)
+        if let children = item.children, !children.isEmpty {
+          pending.append((children, item.id))
+        }
+      }
     }
+    lookup = built
+    return built
+  }
+
+  /// Whether `ancestor` is `id` itself or contains it at any depth.
+  private func isAncestor(_ ancestor: LibraryItem.ID, of id: LibraryItem.ID) -> Bool {
+    var current: LibraryItem.ID? = id
+    while let id = current {
+      if id == ancestor { return true }
+      current = entries[id]?.parent
+    }
+    return false
   }
 }
 
 // MARK: - Tree helpers
 
 extension Library {
-  fileprivate static func find(_ id: LibraryItem.ID, in items: [LibraryItem]) -> LibraryItem? {
-    for item in items {
-      if item.id == id { return item }
-      if let found = find(id, in: item.children ?? []) { return found }
-    }
-    return nil
-  }
-
-  fileprivate static func path(to id: LibraryItem.ID, in items: [LibraryItem]) -> [String]? {
-    for item in items {
-      if item.id == id { return [item.name] }
-      if let rest = path(to: id, in: item.children ?? []) { return [item.name] + rest }
-    }
-    return nil
-  }
-
-  fileprivate static func location(
-    of id: LibraryItem.ID, in items: [LibraryItem], parent: LibraryItem.ID? = nil
-  ) -> (parent: LibraryItem.ID?, index: Int)? {
-    for (index, item) in items.enumerated() {
-      if item.id == id { return (parent, index) }
-      if let found = location(of: id, in: item.children ?? [], parent: item.id) { return found }
-    }
-    return nil
-  }
 
   fileprivate static func remove(_ id: LibraryItem.ID, from items: inout [LibraryItem])
     -> LibraryItem?

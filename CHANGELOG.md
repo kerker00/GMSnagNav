@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-20
+
+Sidebar search and actions, from the Setzkit sidebar, so every host gets them.
+
 ### Added
 
 - `outlineMultipleSelection(_:)`: on macOS, Command-click and Shift-click select several rows of
@@ -481,7 +485,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.10.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.11.0...HEAD
+[0.11.0]: https://github.com/kerker00/GMSnagNav/compare/0.10.0...0.11.0
 [0.10.0]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/kerker00/GMSnagNav/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/kerker00/GMSnagNav/compare/0.7.0...0.8.0

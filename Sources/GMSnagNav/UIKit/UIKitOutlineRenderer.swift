@@ -171,6 +171,9 @@
       with renderer: Renderer, layoutDirection: LayoutDirection = .leftToRight,
       dynamicTypeSize: DynamicTypeSize = .large, locale: Locale = .current
     ) {
+      let interval = outlineSignposter.beginInterval(
+        "Update", id: outlineSignposter.makeSignpostID(), "\(renderer.tree.count) elements")
+      defer { outlineSignposter.endInterval("Update", interval) }
       var renderer = renderer
       renderer.behavior.renaming?.ownership = renameOwnership
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
@@ -179,6 +182,7 @@
       dragTracker.report = renderer.behavior.dragEvents
       self.layoutDirection = layoutDirection
       self.locale = locale
+      self.dynamicTypeSize = dynamicTypeSize
       (collectionView as? SnagCollectionView)?.handlesReorderShortcuts =
         renderer.behavior.canReorder != nil
       (collectionView as? SnagCollectionView)?.handlesHierarchyShortcuts =
@@ -194,7 +198,9 @@
       tree = renderer.tree
       if let focusedItemID, !tree.contains(focusedItemID) { self.focusedItemID = nil }
       dropCache.removeAll()
-      guard let collectionView, let dataSource else { return }
+      // The host's change can change the rows shown; the next hover position reads them again.
+      dragRows = nil
+      guard let collectionView, dataSource != nil else { return }
       collectionView.semanticContentAttribute =
         layoutDirection == .rightToLeft ? .forceRightToLeft : .forceLeftToRight
       (collectionView as? SnagCollectionView)?.outlineLayoutDirection =
@@ -230,12 +236,14 @@
       collectionView.dragInteractionEnabled =
         renderer.behavior.canDrag != nil && !rowsDragThemselves
 
-      let expanded = Set(displayedExpansion.filter { !tree.children(of: $0).isEmpty })
-      let applied = dataSource.snapshot(for: 0)
-      let expansionChanged = Set(applied.items.filter { applied.isExpanded($0) }) != expanded
-      if !hasLoaded || !tree.hasSameStructure(as: oldTree) || expansionChanged {
-        dataSource.apply(
-          sectionSnapshot(expanded: expanded), to: 0, animatingDifferences: hasLoaded)
+      // Building the snapshot costs as much as the rows shown, so only a change builds one.
+      if !hasLoaded || !tree.hasSameStructure(as: oldTree) || appliedExpansion != displayedExpansion
+      {
+        outlineSignposter.withIntervalSignpost(
+          "Snapshot", id: outlineSignposter.makeSignpostID()
+        ) {
+          applySnapshot(animatingDifferences: hasLoaded)
+        }
       }
       hasLoaded = true
       synchronizeSpringLoading()
@@ -309,8 +317,7 @@
       isApplyingUpdate = true
       defer { isApplyingUpdate = false }
       renderer.expansion.formUnion(tree.ancestors(of: request.source))
-      dataSource.apply(
-        sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: false)
+      applySnapshot(animatingDifferences: false)
       applySelection(request.selection)
       collectionView.layoutIfNeeded()
       guard let indexPath = dataSource.indexPath(for: request.source) else { return }
@@ -334,8 +341,7 @@
         // A level shows its elements without expanding anything; the stack opened the level.
         if renderer.level == nil {
           renderer.expansion.formUnion(tree.ancestors(of: id))
-          dataSource.apply(
-            sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: false)
+          applySnapshot(animatingDifferences: false)
         }
         applySelection(selectedIDs(in: renderer.selection))
         collectionView.layoutIfNeeded()
@@ -394,8 +400,27 @@
       return tree.visibleRows(expanded: displayedExpansion)
     }
 
-    /// The whole tree as a hierarchical section snapshot; UIKit shows the children of expanded
-    /// items and animates the difference to the previous snapshot.
+    /// The expansion the applied snapshot shows; `nil` once UIKit expanded or collapsed a row
+    /// itself, so the next update applies the host's expansion again.
+    private var appliedExpansion: Set<ID>?
+
+    /// Applies the shown part of the current tree and expansion.
+    private func applySnapshot(animatingDifferences: Bool) {
+      guard let dataSource else { return }
+      let expansion = displayedExpansion
+      dataSource.apply(
+        sectionSnapshot(expanded: expansion), to: 0, animatingDifferences: animatingDifferences)
+      appliedExpansion = expansion
+    }
+
+    /// The shown part of the tree as a hierarchical section snapshot: the roots and the children
+    /// of expanded items whose ancestors are expanded too. UIKit animates the difference to the
+    /// previous snapshot; expanding an item inserts its children.
+    ///
+    /// Collapsed descendants stay out: building and applying a snapshot of the whole tree took
+    /// 0.7–1.8 s at 50,000 elements on every structural change, even with 20 rows shown. The
+    /// outline expands and collapses rows itself, for taps, keyboards and VoiceOver, so UIKit
+    /// never needs the children of a collapsed row.
     func sectionSnapshot(expanded: Set<ID>) -> NSDiffableDataSourceSectionSnapshot<ID> {
       var snapshot = NSDiffableDataSourceSectionSnapshot<ID>()
       if let level = renderer?.level {
@@ -404,25 +429,54 @@
         return snapshot
       }
       snapshot.append(tree.roots)
-      var pending = tree.roots
-      while let parent = pending.popLast() {
-        let children = tree.children(of: parent)
-        guard !children.isEmpty else { continue }
-        snapshot.append(children, to: parent)
-        pending.append(contentsOf: children)
+      var opened: [ID] = []
+      // Display order adds each parent before its children.
+      for row in tree.visibleRows(expanded: expanded) where row.isExpanded && row.childCount > 0 {
+        snapshot.append(tree.children(of: row.id), to: row.id)
+        opened.append(row.id)
       }
-      snapshot.expand(expanded.filter { !tree.children(of: $0).isEmpty })
+      snapshot.expand(opened)
       return snapshot
+    }
+
+    /// A visible row read its values from the host. When they differ from the ones this update
+    /// used — the host changed its state without a new SwiftUI update of the outline — the
+    /// outline updates once more with values asked for again.
+    private func rowValuesChanged(_ state: OutlineRowState, of id: ID) {
+      guard let renderer, let element = tree.element(id),
+        renderer.behavior.resolvedRowState(of: element) != state, !hostValuesUpdateIsScheduled
+      else { return }
+      hostValuesUpdateIsScheduled = true
+      // On the next pass of the run loop, like SwiftUI's own updates, also while tracking a drag;
+      // not during this one, which may be SwiftUI's update.
+      RunLoop.main.perform(inModes: [.common]) { [weak self] in
+        MainActor.assumeIsolated { self?.updateHostValues() }
+      }
+    }
+
+    private var hostValuesUpdateIsScheduled = false
+    /// The Dynamic Type size of the last update, for updates the outline starts itself.
+    private var dynamicTypeSize = DynamicTypeSize.large
+
+    private func updateHostValues() {
+      hostValuesUpdateIsScheduled = false
+      guard var renderer, collectionView != nil else { return }
+      renderer.behavior = renderer.behavior.resolvingHostValues()
+      update(
+        with: renderer, layoutDirection: layoutDirection, dynamicTypeSize: dynamicTypeSize,
+        locale: locale)
     }
 
     /// Shows the current content in visible cells, whose elements may have changed in place.
     ///
     /// Cells are matched to elements through the element each cell last showed, not through index
     /// paths: while a drag previews an insertion, UIKit moves cells away from their index paths.
-    private func refreshVisibleCells() {
+    private func refreshVisibleCells(showing ids: Set<ID>? = nil) {
       guard let collectionView else { return }
       for case let cell as UICollectionViewListCell in collectionView.visibleCells {
-        guard let id = cellElements[ObjectIdentifier(cell)], tree.contains(id) else { continue }
+        guard let id = cellElements[ObjectIdentifier(cell)], tree.contains(id),
+          ids?.contains(id) ?? true
+        else { continue }
         configure(cell, for: id)
       }
     }
@@ -455,8 +509,9 @@
           childCount: children.count)
       // Sections are rows of the root level, which lists them.
       let sectionTitle = isLevel ? nil : renderer.behavior.sectionTitle(of: id, in: tree)
-      let badge = renderer.behavior.badge?(element)
-      let accessory = renderer.behavior.rowAccessory?(element) ?? nil
+      let behavior = renderer.behavior
+      // Remember the values the row is shown with, to compare the row's own reading against.
+      _ = behavior.resolvedRowState(of: element)
       // The minimum covers the whole row: the cell's vertical margins are part of it.
       let minimumContentHeight: CGFloat =
         if case .content(let minimum) = renderer.behavior.sizing(of: element) {
@@ -484,16 +539,24 @@
       let canIndent = canMoveHierarchy(id, direction: .indent)
       let canOutdent = canMoveHierarchy(id, direction: .outdent)
       let isEditing = renderer.behavior.activeEditing != nil
+      let rowContent = renderer.rowContent(element)
+      let toggle: () -> Void = { [weak self] in self?.toggle(id) }
+      let readValues = { behavior.liveRowValues(of: element) }
+      let valuesChanged: @MainActor (OutlineRowState) -> Void = { [weak self] state in
+        self?.rowValuesChanged(state, of: id)
+      }
       cell.contentConfiguration = UIHostingConfiguration {
-        let content = OutlineRowView(
-          row: row, indentation: renderer.appearance.indentation, isExpanded: row.isExpanded,
-          showsDisclosure: !isLevel,
-          sectionTitle: sectionTitle, badge: badge,
-          accessory: sectionTitle == nil ? accessory : nil,
-          togglesOnTap: togglesOnTap,
-          toggle: { [weak self] in self?.toggle(id) },
-          content: renderer.rowContent(element)
-        )
+        let content = OutlineRowValuesReader(
+          read: readValues, changed: valuesChanged
+        ) { values in
+          OutlineRowView(
+            row: row, indentation: indentation, isExpanded: row.isExpanded,
+            showsDisclosure: !isLevel,
+            sectionTitle: sectionTitle, badge: values.state.badge,
+            accessory: sectionTitle == nil ? values.accessory : nil,
+            togglesOnTap: togglesOnTap, toggle: toggle, content: rowContent
+          )
+        }
         .environment(\.layoutDirection, layoutDirection)
         .environment(\.locale, locale)
         .modifier(
@@ -589,6 +652,7 @@
 
     private func userChangedExpansion(of id: ID, expanded: Bool) {
       guard !isApplyingUpdate, let renderer else { return }
+      appliedExpansion = nil
       hierarchyReveal.cancel()
       if expanded, !renderer.expansion.contains(id) {
         renderer.expansion.insert(id)
@@ -931,6 +995,13 @@
       case onto(ID)
       /// The drop is inserted at the top or bottom edge of the row, at the given nesting depth.
       case line(ID, atBottom: Bool, depth: Int)
+
+      /// The row that draws the indicator.
+      var id: ID {
+        switch self {
+        case .onto(let id), .line(let id, _, _): id
+        }
+      }
     }
 
     /// The private type that marks rows dragged from this outline; see `OutlineDragContext`.
@@ -951,6 +1022,9 @@
     /// placeholder then sits under the finger. Hit-testing that moving layout would keep finding
     /// the dragged row itself, so drops are located against the frames from before the preview.
     private var dragRowFrames: [CGRect]?
+    /// The rows shown while the pointer hovers over the list, kept until the rows change, so a
+    /// hover does not compute the visible part of the tree at every position.
+    private var dragRows: [VisibleRow<ID>]?
 
     /// Where the current drop would land, drawn by the rows themselves.
     ///
@@ -959,7 +1033,10 @@
     /// highlight (onto the row) or an insertion line at one edge, indented to the target level.
     private var dropIndicator: DropIndicator? {
       didSet {
-        if dropIndicator != oldValue { refreshVisibleCells() }
+        // Only the rows that showed or now show the indicator draw it differently.
+        if dropIndicator != oldValue {
+          refreshVisibleCells(showing: Set([oldValue?.id, dropIndicator?.id].compactMap { $0 }))
+        }
       }
     }
 
@@ -1143,13 +1220,17 @@
       _ collectionView: UICollectionView, dropSessionDidUpdate session: UIDropSession,
       withDestinationIndexPath destinationIndexPath: IndexPath?
     ) -> UICollectionViewDropProposal {
+      let interval = outlineSignposter.beginInterval(
+        "Drop hover", id: outlineSignposter.makeSignpostID())
+      defer { outlineSignposter.endInterval("Drop hover", interval) }
       pendingTarget = nil
       guard renderer?.behavior.drop != nil else {
         dragTracker.recordProposal(allowed: false, at: ObjectIdentifier(self))
         return UICollectionViewDropProposal(operation: .forbidden)
       }
       let location = session.location(in: collectionView)
-      let rows = displayedRows
+      let rows = dragRows ?? displayedRows
+      dragRows = rows
       let frames = dragRowFrames ?? captureRowFrames(count: rows.count)
       let hit = Self.row(at: location.y, in: frames)
       let target = dropTarget(over: hit.row, verticalFraction: hit.fraction, in: rows)
@@ -1184,10 +1265,28 @@
       of ids: [ID], at target: OutlineDropTarget<ID>
     ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
+      // The host's current pins, read once per drag: rows out of view do not track theirs.
+      let isPinned = renderer.behavior.liveIsPinned ?? renderer.behavior.isPinned
+      let sources = dropCache.sources(for: ids) {
+        drop.dragSources(ids, tree: tree, isPinned: isPinned)
+      }
+      let spans = dropCache.pinnedSpans
+      let tree = tree
       return dropCache.resolution(for: ids, target: target) {
-        drop.resolve(
-          draggedIDs: ids, target: target, tree: tree, expanded: displayedExpansion,
-          isPinned: renderer.behavior.isPinned)
+        outlineSignposter.withIntervalSignpost(
+          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
+        ) {
+          drop.resolve(
+            sources: sources, target: target, tree: tree, expanded: displayedExpansion,
+            isPinned: isPinned,
+            lastPinnedIndex: isPinned.map { isPinned in
+              { parent in
+                spans.lastPinnedIndex(in: parent) {
+                  tree.lastPinnedIndex(in: parent, isPinned: isPinned)
+                }
+              }
+            })
+        }
       }
     }
 
@@ -1220,6 +1319,7 @@
       _ collectionView: UICollectionView, dropSessionDidEnter session: UIDropSession
     ) {
       dragRowFrames = nil
+      dragRows = nil
       // Rows that drag through SwiftUI report no drag session; their drag begins where it first
       // enters a list.
       if isOwn(session) { dragTracker.begin() }
@@ -1245,6 +1345,7 @@
     private func endHover() {
       pendingTarget = nil
       dragRowFrames = nil
+      dragRows = nil
       dropIndicator = nil
       dropCache.removeAll()
       endSpringLoading()
@@ -1311,10 +1412,9 @@
     /// Shows the current expansion; the row frames recorded for the drag are captured anew.
     private func applySpringLoadedExpansion() {
       dropCache.removeAll()
-      guard let dataSource else { return }
-      dataSource.apply(
-        sectionSnapshot(expanded: displayedExpansion), to: 0, animatingDifferences: true)
+      applySnapshot(animatingDifferences: true)
       dragRowFrames = nil
+      dragRows = nil
       refreshVisibleCells()
     }
 
@@ -1357,6 +1457,9 @@
     /// Records the frames of the first `count` rows before UIKit starts previewing insertions.
     private func captureRowFrames(count: Int) -> [CGRect] {
       guard let collectionView else { return [] }
+      let interval = outlineSignposter.beginInterval(
+        "Row frames", id: outlineSignposter.makeSignpostID(), "\(count) rows")
+      defer { outlineSignposter.endInterval("Row frames", interval) }
       let frames = (0..<count).map { item in
         collectionView.layoutAttributesForItem(at: IndexPath(item: item, section: 0))?.frame
           ?? .zero

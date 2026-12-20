@@ -48,8 +48,9 @@ Accessories appear at the trailing edge, including on section headers, and follo
 layout. They do not handle clicks, taps, drags or keyboard focus. Your row content, selection,
 expansion, menus and renaming remain under the same APIs.
 
-The provider is evaluated in the outline's SwiftUI body, so observable status reads trigger an
-update even when identifiers and hierarchy do not change. Values are refreshed in visible rows.
+The provider is evaluated for the rows the outline shows, in each row's own SwiftUI body, so
+observable status reads update the row even when identifiers and hierarchy do not change.
+Collapsed and scrolled-away elements are asked when their rows appear.
 On iOS a status-only update does not apply another hierarchical snapshot. Changes to hierarchy
 or expansion continue to apply the snapshot normally.
 

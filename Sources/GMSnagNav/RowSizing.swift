@@ -136,28 +136,29 @@ extension OutlineBehavior {
     rowSizing?(element) ?? .native
   }
 
-  /// Evaluate the providers in the SwiftUI body, where reads of observable host state are tracked.
-  func resolvingRowSizingAndAccessories(in tree: OutlineTree<Element>) -> Self {
-    guard rowSizing != nil || rowAccessory != nil else { return self }
-    var sizes: [Element.ID: OutlineRowSizing] = [:]
-    var keys: [Element.ID: AnyHashable] = [:]
-    var accessories: [Element.ID: AnyView] = [:]
-    var pending = tree.roots
-    while let id = pending.popLast() {
-      if let element = tree.element(id) {
-        if let rowSizing, case let value = rowSizing(element), value != .native {
-          sizes[id] = value
-          // Only content-sized rows are measured.
-          if let rowContentKey { keys[id] = rowContentKey(element) }
-        }
-        if let rowAccessory { accessories[id] = rowAccessory(element) }
-      }
-      pending.append(contentsOf: tree.children(of: id))
-    }
+  /// Asks for an element's sizing, content key and accessory once, when a row needs them, and
+  /// remembers them in `values`.
+  ///
+  /// Visible rows read them again in their bodies, where SwiftUI tracks the host state they
+  /// depend on; see `OutlineRowValuesReader`.
+  func resolvingRowSizingAndAccessories(values: OutlineRowValues<Element.ID> = .init()) -> Self {
     var copy = self
-    if rowSizing != nil { copy.rowSizing = { sizes[$0.id] ?? .native } }
-    if rowContentKey != nil { copy.rowContentKey = { keys[$0.id] } }
-    if rowAccessory != nil { copy.rowAccessory = { accessories[$0.id] } }
+    if let sizing = liveRowSizing ?? rowSizing {
+      copy.liveRowSizing = sizing
+      copy.rowSizing = { element in values.value(\.sizes, of: element.id) { sizing(element) } }
+    }
+    if let contentKey = liveRowContentKey ?? rowContentKey {
+      copy.liveRowContentKey = contentKey
+      copy.rowContentKey = { element in
+        values.value(\.contentKeys, of: element.id) { contentKey(element) }
+      }
+    }
+    if let accessory = liveRowAccessory ?? rowAccessory {
+      copy.liveRowAccessory = accessory
+      copy.rowAccessory = { element in
+        values.value(\.accessories, of: element.id) { accessory(element) }
+      }
+    }
     return copy
   }
 }

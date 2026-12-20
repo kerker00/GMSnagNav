@@ -145,13 +145,27 @@ extension OutlineDropProposal {
     draggedIDs: [ID], target: OutlineDropTarget<ID>, tree: OutlineTree<Element>,
     expanded: Set<ID>, isCopyRequested: Bool = false
   ) where Element.ID == ID {
-    let dragged = tree.normalizedSources(draggedIDs)
+    self.init(
+      sources: tree.normalizedSources(draggedIDs), target: target, tree: tree,
+      expanded: expanded, isCopyRequested: isCopyRequested)
+  }
 
-    let intoOwnSubtree: Bool
+  /// Creates a proposal from sources that `OutlineTree.normalizedSources(_:)` returned for the
+  /// same snapshot, so a drag normalizes them once rather than at every position.
+  init<Element: Identifiable>(
+    sources dragged: [ID], target: OutlineDropTarget<ID>, tree: OutlineTree<Element>,
+    expanded: Set<ID>, isCopyRequested: Bool = false
+  ) where Element.ID == ID {
+    // Dropping into a dragged element or its subtree: the target's parent or one of its
+    // ancestors is dragged. One walk up from the parent answers it for all dragged elements.
+    var intoOwnSubtree = false
     if let parent = target.parent {
-      intoOwnSubtree = dragged.contains { $0 == parent || tree.isDescendant(parent, of: $0) }
-    } else {
-      intoOwnSubtree = false
+      let draggedSet = Set(dragged)
+      var current: ID? = parent
+      while let id = current, !intoOwnSubtree {
+        intoOwnSubtree = draggedSet.contains(id)
+        current = tree.parent(of: id)
+      }
     }
 
     var adjustedIndex = target.childIndex
@@ -177,8 +191,18 @@ extension OutlineTree {
   /// Top-level known sources in model order, shared by drags and explicit actions.
   func normalizedSources(_ ids: [ID]) -> [ID] {
     let known = Set(ids.filter(contains))
-    return known.filter { !ancestors(of: $0).contains(where: known.contains) }.sorted {
-      indexPath(of: $0).lexicographicallyPrecedes(indexPath(of: $1))
+    // The walk up stops at the first dragged ancestor; each index path is built once, not in
+    // every comparison of the sort.
+    let topLevel = known.filter { id in
+      var current = parent(of: id)
+      while let ancestor = current {
+        if known.contains(ancestor) { return false }
+        current = parent(of: ancestor)
+      }
+      return true
     }
+    return topLevel.map { (id: $0, path: indexPath(of: $0)) }
+      .sorted { $0.path.lexicographicallyPrecedes($1.path) }
+      .map(\.id)
   }
 }

@@ -7,6 +7,70 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-20
+
+Large trees. GMSnagNav is now measured with trees of 1,000, 10,000 and 50,000 elements, flat,
+deeply nested and in between, and the work those measurements pointed to makes large outlines
+much faster to update, expand, select, scroll and drag on both platforms. The README lists the
+tested sizes with their times. The public API is unchanged.
+
+### Added
+
+- Signposts for Instruments: GMSnagNav marks its body pass, renderer updates, row diffs and
+  snapshots, drag hovers and drop validation, and destination menus as intervals in the
+  subsystem `net.grafixmafia.GMSnagNav`, category `Outline`. They cost next to nothing while
+  no one records, and let a host see how much of a slow update is the outline's work.
+
+### Fixed
+
+- macOS: expanding an element whose descendants were expanded before no longer crashes on deep
+  trees. The outline restored them one level per nested call, and a chain of 10,000 levels
+  overflowed the stack.
+
+### Changed
+
+- macOS: the outline expands and collapses many elements as one batch of row updates. Expanding
+  all of a tree with about 3,000 folders, or showing it fully expanded, no longer expands each
+  folder separately.
+- macOS: after an update, only content-sized rows that have a view are measured again. Rows
+  outside the visible area are measured when AppKit asks for their height. An update of a list
+  with 1,000 content-sized rows no longer measures all of them.
+- Dragging many rows: the outline prepares the dragged elements (known, not pinned, top-level,
+  in display order) once per drag and snapshot instead of at every pointer position, and builds
+  each index path once when sorting them.
+- Pinned rows: a drag finds the last pinned position among a parent's children once, with the
+  host's current pins, so a drop position no longer scans all siblings.
+- iOS: while the pointer hovers over the list, the outline keeps the rows shown until they
+  change, and a moving drop indicator reconfigures only the two rows that draw it instead of
+  every visible row.
+- Expanding or collapsing many elements orders the changes by one walk of the tree instead of
+  an index path per element, which cost the square of the depth on deep chains.
+- Badges, pins, row sizing, accessories and hierarchy eligibility are asked for when a row needs
+  them, not for every element on every update. Each visible row reads its values in its own
+  SwiftUI body, so observable host state still updates the row without a new hierarchy; the
+  outline updates once more when a value it uses itself, such as a row's sizing or pin, changes.
+  An update of 10,000 elements no longer calls these providers 10,000 times each. Drops read the
+  host's current pins once per drag.
+- iOS: the list's snapshot holds only the rows shown — the roots and the children of expanded
+  rows — instead of the whole tree with its collapsed descendants. A structural change of a
+  mostly collapsed tree of 50,000 elements no longer builds and applies 50,000 items; expanding
+  a row inserts its children.
+- Building the tree snapshot, which every update does, takes 40–55 % less time for 10,000
+  elements in flat and nested trees, about 20 % less on deep chains: the walk
+  updates each level in place and inserts each element with one dictionary access.
+- macOS: a structural change with more than 250 row changes stops diffing once it passes that
+  limit and reloads the rows, as before, without computing every move first. Reversing 10,000
+  siblings no longer searches the level for each of them. Consecutive insertions or removals in
+  one parent reach the outline view as one call.
+- macOS: a row's Move Up, Move Down and hierarchy actions for assistive technology are worked
+  out when they are asked for, instead of for every row that scrolls into view.
+
+### Documentation
+
+- Destination Menus asks for a fast validator: building the items calls it once per container,
+  and a view that builds them in its body does so on every update, such as a selection change.
+- The README lists the tested tree sizes with their times.
+
 ## [0.9.0] - 2026-12-18
 
 Drag sessions and summary previews. Apps learn when the user starts and stops dragging rows and
@@ -395,7 +459,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/kerker00/GMSnagNav/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/kerker00/GMSnagNav/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...0.7.0

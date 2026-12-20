@@ -162,7 +162,7 @@ import Testing
     var behavior = behavior()
     behavior.canMoveHierarchy = { _ in allowed }
     behavior.isPinned = { _ in pinned }
-    behavior = behavior.resolvingPinnedRows(in: tree).observingHierarchy(in: tree)
+    behavior = behavior.resolvingHostValues()
     allowed = false
     #expect(
       behavior.hierarchyProposal(for: "c", direction: .indent, tree: tree, expanded: []) == nil)

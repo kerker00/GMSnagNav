@@ -65,8 +65,10 @@ struct SidebarView: View {
       .refreshable { await refresh() }
       .modifier(DemoLayoutDirection())
       // The app changes the single selection, for example to select a new item: the multiple
-      // selection follows.
+      // selection follows. Only while it is in use: writing it on every click would update the
+      // whole window a second time.
       .onChange(of: selection) { _, selected in
+        guard allowsMultipleSelection else { return }
         if let selected {
           if selectedIDs != [selected] { selectedIDs = [selected] }
         } else if selectedIDs.count == 1 {
@@ -74,7 +76,7 @@ struct SidebarView: View {
         }
       }
       .onChange(of: allowsMultipleSelection) { _, allows in
-        if !allows, selectedIDs.count > 1 { selectedIDs = [] }
+        selectedIDs = allows ? Set([selection].compactMap { $0 }) : []
       }
       .alert(
         "Info", isPresented: Binding(get: { infoItem != nil }, set: { if !$0 { infoItem = nil } }),

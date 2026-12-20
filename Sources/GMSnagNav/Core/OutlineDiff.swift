@@ -29,11 +29,26 @@ extension OutlineTree {
   ///     is always loaded and need not be included.
   /// - Returns: The steps in the order they must be applied.
   func changes(from old: OutlineTree<Element>, loaded: Set<ID>) -> [OutlineChange<ID>] {
-    var diff = DiffState(old: old, new: self, loaded: loaded)
+    changes(from: old, loaded: loaded, limit: .max) ?? []
+  }
+
+  /// Computes the steps like ``changes(from:loaded:)``, but gives up once there are more than
+  /// `limit` of them.
+  ///
+  /// A caller that replaces large changes with a full reload needs no more than that answer.
+  /// Placing an element searches its level, so reversing a long level costs time proportional to
+  /// the square of its length; stopping early keeps that bounded by `limit`.
+  ///
+  /// - Returns: The steps in the order they must be applied, or `nil` if there are more than
+  ///   `limit`.
+  func changes(
+    from old: OutlineTree<Element>, loaded: Set<ID>, limit: Int
+  ) -> [OutlineChange<ID>]? {
+    var diff = DiffState(old: old, new: self, loaded: loaded, limit: limit)
     diff.removeElementsThatLeaveTheDisplay()
     diff.placeDisplayedChildren()
     diff.reloadChangedCollapsedElements()
-    return diff.changes
+    return diff.hasExceededLimit ? nil : diff.changes
   }
 }
 
@@ -54,10 +69,17 @@ private struct DiffState<Element: Identifiable> {
   /// Elements inserted by this diff; the outline view loads their children itself on expansion.
   var inserted: Set<ID> = []
   var changes: [OutlineChange<ID>] = []
+  /// The most steps the caller wants; once exceeded, the remaining work is skipped.
+  let limit: Int
 
-  init(old: OutlineTree<Element>, new: OutlineTree<Element>, loaded: Set<ID>) {
+  private var gaveUp = false
+
+  var hasExceededLimit: Bool { gaveUp || changes.count > limit }
+
+  init(old: OutlineTree<Element>, new: OutlineTree<Element>, loaded: Set<ID>, limit: Int) {
     self.old = old
     self.new = new
+    self.limit = limit
     load(loaded)
   }
 
@@ -122,6 +144,10 @@ private struct DiffState<Element: Identifiable> {
       }
     }
 
+    guard removals.count <= limit else {
+      gaveUp = true
+      return
+    }
     // Remove from the back of each level so earlier indices stay valid.
     for removal in removals.sorted(by: { $0.index > $1.index }) {
       changes.append(.remove(parent: removal.parent, index: removal.index))
@@ -147,6 +173,7 @@ private struct DiffState<Element: Identifiable> {
 
   /// Moves and inserts elements so every loaded level matches the new snapshot, top-down.
   mutating func placeDisplayedChildren() {
+    guard !hasExceededLimit else { return }
     // Read through an index instead of removing from the front, which would shift the remaining
     // levels each time and make large outlines quadratic.
     var pending: [ID?] = [nil]
@@ -157,6 +184,7 @@ private struct DiffState<Element: Identifiable> {
       let target = new.children(of: parent)
       for (index, id) in target.enumerated() {
         place(id, in: parent, at: index)
+        if hasExceededLimit { return }
         if newLoaded.contains(id) { pending.append(id) }
       }
     }
@@ -183,6 +211,7 @@ private struct DiffState<Element: Identifiable> {
 
   /// Reloads displayed elements whose children changed where the outline view cannot see it.
   mutating func reloadChangedCollapsedElements() {
+    guard !hasExceededLimit else { return }
     var reloads = Set(
       parentOf.keys.filter { id in
         guard !inserted.contains(id) else { return false }
@@ -199,7 +228,7 @@ private struct DiffState<Element: Identifiable> {
     var pending = Array(new.roots.reversed())
     while let id = pending.popLast() {
       if reloads.remove(id) != nil { changes.append(.reload(id)) }
-      if reloads.isEmpty { return }
+      if reloads.isEmpty || hasExceededLimit { return }
       pending.append(contentsOf: new.children(of: id).reversed())
     }
   }

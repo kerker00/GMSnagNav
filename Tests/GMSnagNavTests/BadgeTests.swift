@@ -54,7 +54,7 @@ import Testing
         .accessibilityDescription(locale: german) == "Unread messages")
   }
 
-  @Test @MainActor func resolvesEachElementOnceIncludingCollapsedChildrenAndSections() {
+  @Test @MainActor func asksForEachBadgeOnceWhenARowNeedsIt() {
     var visited: Set<String> = []
     var status = "New"
     let outline = SnagOutline(sampleRoots, children: \.children) { Text($0.id) }
@@ -62,16 +62,23 @@ import Testing
         #expect(visited.insert(item.id).inserted)
         return item.id == "c" ? .text(status) : .count(0)
       }
-    let tree = OutlineTree(sampleRoots, children: \.children)
-    let first = outline.behavior.resolvingBadges(in: tree)
-    #expect(visited.count == tree.count)
+    let first = outline.behavior.resolvingHostValues()
+    // Rows out of view never ask.
+    #expect(visited.isEmpty)
     #expect(first.badge?(sampleRoots[0]) == nil)
     #expect(first.badge?(sampleRoots[2]) == .text("New"))
-    status = "Synced"
-    // A resolved renderer is a consistent value snapshot; the next SwiftUI body gets new values.
     #expect(first.badge?(sampleRoots[2]) == .text("New"))
+    #expect(visited == ["a", "c"])
+    status = "Synced"
+    // The values of an update stay as they were asked for; the row's own reading sees the change.
+    #expect(first.badge?(sampleRoots[2]) == .text("New"))
+    // A row's own reading asks the host again.
     visited.removeAll()
-    let second = outline.behavior.resolvingBadges(in: tree)
+    let live = first.liveRowValues(of: sampleRoots[2]).state
+    #expect(live.badge == .text("Synced"))
+    #expect(first.resolvedRowState(of: sampleRoots[2]) != live)
+    visited.removeAll()
+    let second = first.resolvingHostValues()
     #expect(second.badge?(sampleRoots[2]) == .text("Synced"))
   }
 

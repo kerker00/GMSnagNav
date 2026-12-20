@@ -26,17 +26,6 @@ extension SnagOutline {
 }
 
 extension OutlineBehavior {
-  /// Observe dependencies in body without replacing the live predicates used during execution.
-  func observingHierarchy(in tree: OutlineTree<Element>) -> Self {
-    guard let canMoveHierarchy else { return self }
-    var pending = tree.roots
-    while let id = pending.popLast() {
-      if let element = tree.element(id) { _ = canMoveHierarchy(element) }
-      pending.append(contentsOf: tree.children(of: id))
-    }
-    return self
-  }
-
   @MainActor func hierarchyProposal(
     for id: Element.ID, direction: OutlineHierarchyDirection,
     tree fallback: OutlineTree<Element>, expanded: Set<Element.ID>, readsLiveData: Bool = true

@@ -94,9 +94,18 @@ which filters out rows that cannot be dragged. A movable ancestor still carries 
 including pinned descendants. Changing the selection does not replace captured source IDs.
 
 Source checks and subtree membership are prepared once per menu snapshot. Each destination
-still asks the host validator for its own answer; keep that callback inexpensive. An unavailable
-menu skips host validation, and a submenu with no enabled destination is disabled. These
-construction checks are not reused during execution, which reads current data and rules again.
+still asks the host validator for its own answer. An unavailable menu skips host validation,
+and a submenu with no enabled destination is disabled. These construction checks are not reused
+during execution, which reads current data and rules again.
+
+### Keep the validator fast
+
+Building the items calls the validator once for every container, and a view that builds them
+in its body does so again whenever that body runs, such as on every selection change. Look up
+elements by identifier in constant time, for example with a dictionary kept next to the model,
+instead of searching the tree for each answer. In a library of 10,000 elements with about a
+thousand folders, a validator that searched the tree made each menu take about two seconds,
+almost all of it in the search; GMSnagNav's own share was about 35 ms.
 
 ## Revalidate the advertised operation
 

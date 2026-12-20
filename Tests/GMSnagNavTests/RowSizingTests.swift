@@ -17,23 +17,25 @@ import Testing
       .outlineRowAccessory { item in
         if item.id == "c" { Text("Info") }
       }
-    let tree = OutlineTree(sampleRoots, children: \.children)
-    let first = outline.behavior.resolvingRowSizingAndAccessories(in: tree)
-    #expect(visited.count == tree.count)
+    let first = outline.behavior.resolvingRowSizingAndAccessories()
+    // Rows out of view never ask.
+    #expect(visited.isEmpty)
     #expect(first.sizing(of: sampleRoots[2]) == .content(minimumHeight: 44))
     #expect(first.sizing(of: sampleRoots[0]) == .native)
+    #expect(first.sizing(of: sampleRoots[0]) == .native)
+    #expect(visited == ["c", "a"])
     #expect(first.rowAccessory?(sampleRoots[2]) != nil)
     tall = "a"
-    // A resolved renderer is a consistent snapshot; the next body gets new values.
+    // The values of an update stay as they were asked for; the next update asks again.
     #expect(first.sizing(of: sampleRoots[0]) == .native)
-    let second = outline.behavior.resolvingRowSizingAndAccessories(in: tree)
+    #expect(first.liveRowValues(of: sampleRoots[0]).state.sizing == .content(minimumHeight: 44))
+    let second = first.resolvingRowSizingAndAccessories()
     #expect(second.sizing(of: sampleRoots[0]) == .content(minimumHeight: 44))
   }
 
   @Test func rowsAreNativeWithoutSizing() {
     let outline = SnagOutline(sampleRoots, children: \.children) { Text($0.id) }
-    let tree = OutlineTree(sampleRoots, children: \.children)
-    let behavior = outline.behavior.resolvingRowSizingAndAccessories(in: tree)
+    let behavior = outline.behavior.resolvingRowSizingAndAccessories()
     #expect(behavior.sizing(of: sampleRoots[0]) == .native)
     #expect(behavior.rowAccessory == nil)
   }

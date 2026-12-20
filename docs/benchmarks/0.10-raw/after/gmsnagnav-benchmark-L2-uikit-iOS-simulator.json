@@ -1,0 +1,3124 @@
+{
+  "commit" : "22a4bc6",
+  "configuration" : "release",
+  "date" : "2026-12-19T18:45:26Z",
+  "device" : "iPad17,2 (simulator)",
+  "layer" : "L2-uikit",
+  "operatingSystem" : "Version 27.2 (Build 24B8117)",
+  "platform" : "iOS-simulator",
+  "records" : [
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.144666,
+      "note" : "1000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.31975,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.200042,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.226708,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 6.029917,
+      "note" : "1000 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 6.141792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "no containers",
+      "operation" : "move subtree",
+      "runs" : 0,
+      "shape" : "wide",
+      "size" : 1000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.353125,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.408125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.100125,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.119625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 15.890917,
+      "operation" : "select 499",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 16.085875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1000,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 8.978667,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 9.019375,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 8,
+        "isPinned" : 1498,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 21.254375,
+      "note" : "100 positions",
+      "operation" : "drop hover, 499 dragged",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 1000,
+      "slowestMilliseconds" : 21.634625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 19.84425,
+      "note" : "10000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 19.921042,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 10.934708,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 11.741875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 22.247958,
+      "note" : "1000 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 22.808166,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "no containers",
+      "operation" : "move subtree",
+      "runs" : 0,
+      "shape" : "wide",
+      "size" : 10000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 18.502333,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 18.604458,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 10.750792,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 23.140083,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 89.323834,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 93.719875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 10000,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 77.624458,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 81.610458,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 10999,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 103.457333,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 10000,
+      "slowestMilliseconds" : 105.732625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 98.603083,
+      "note" : "50000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 101.720209,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 56.933458,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 58.119708,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 100.036,
+      "note" : "1000 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 104.31325,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "no containers",
+      "operation" : "move subtree",
+      "runs" : 0,
+      "shape" : "wide",
+      "size" : 50000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 94.059125,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 96.166958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 57.237083,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 61.25625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 191.874583,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 194.22525,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 50000,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 427.8345,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 2325.311375,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 50999,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 406.263209,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "wide",
+      "size" : 50000,
+      "slowestMilliseconds" : 428.747084,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.699917,
+      "note" : "1 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.747958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.076083,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.098958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.997333,
+      "note" : "1 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.088583,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "no containers",
+      "operation" : "move subtree",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 1000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.803917,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.955625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "select 1",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 1000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 1000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "select many",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 1000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "drop hover, many dragged",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 1000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 23.2135,
+      "note" : "999 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 24.046542,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 4.440083,
+      "note" : "999 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 4.502083,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.283542,
+      "note" : "1 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.509541,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 17.791125,
+      "note" : "1000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 18.227334,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.044416,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.07575,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.05525,
+      "note" : "1 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.162208,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+
+      },
+      "note" : "no containers",
+      "operation" : "move subtree",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 1000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 20.266125,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 20.69075,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.475542,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.604542,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 83.676375,
+      "operation" : "select 499",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 96.327583,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 57,
+        "validate" : 102
+      },
+      "medianMilliseconds" : 8.985458,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 9.181792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 549,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 13.533292,
+      "note" : "100 positions",
+      "operation" : "drop hover, 499 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 1000,
+      "slowestMilliseconds" : 13.6565,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 16.674791,
+      "note" : "1 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 16.959167,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 19.130709,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 19.7875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 19.436292,
+      "note" : "1 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 25.224708,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 16.086,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 16.605208,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 15.808542,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 16.221041,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "select 1",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 10000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 10000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "select many",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 10000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+
+      },
+      "note" : "0 movable visible rows",
+      "operation" : "drop hover, many dragged",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 10000,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 1490.061,
+      "note" : "9999 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 1846.295125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 40.766791,
+      "note" : "9999 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 43.77075,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 19.610833,
+      "note" : "1 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 24.0145,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 1087.595167,
+      "note" : "10000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 1112.005833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 19.862041,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 21.838833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 19.353542,
+      "note" : "1 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 19.456792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 1192.24225,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 1326.422833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 1509.265625,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 1895.951958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 22.195333,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 23.084166,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 1228.636333,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 1293.699958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 57,
+        "validate" : 102
+      },
+      "medianMilliseconds" : 77.322625,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 82.764875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1050,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 98.469334,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 10000,
+      "slowestMilliseconds" : 101.456458,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 80.455083,
+      "note" : "5 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 90.575459,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 102.9865,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 105.919458,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 85.8335,
+      "note" : "5 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 94.584459,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 84.031708,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 92.447125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 84.140375,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 84.951834,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 102.64775,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 114.304667,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 102.415625,
+      "operation" : "select 2",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 105.619542,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 14,
+        "isPinned" : 18,
+        "validate" : 9
+      },
+      "medianMilliseconds" : 0.588375,
+      "note" : "5 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 0.60625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 14,
+        "isPinned" : 19,
+        "validate" : 9
+      },
+      "medianMilliseconds" : 0.589542,
+      "note" : "5 positions",
+      "operation" : "drop hover, 2 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 0.603458,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 5,
+        "canMoveHierarchy" : 15,
+        "children" : 50000,
+        "contentKey" : 5,
+        "isPinned" : 17,
+        "rowSizing" : 5,
+        "validate" : 4
+      },
+      "note" : "49995 containers",
+      "operation" : "expand all",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 50000,
+      "timedOut" : true
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 221.084708,
+      "note" : "49995 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 255.071833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 110.186791,
+      "note" : "1 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 113.267625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "note" : "50000 rows",
+      "operation" : "mount",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 50000,
+      "timedOut" : true
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 108.665792,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 130.531833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "note" : "5 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 50000,
+      "timedOut" : true
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 50000,
+      "timedOut" : true
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 0,
+      "shape" : "deep",
+      "size" : 50000,
+      "timedOut" : true
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 113.031709,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 130.138792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 1569.655125,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 1676.574042,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 57,
+        "validate" : 102
+      },
+      "medianMilliseconds" : 177.022417,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 227.170375,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1050,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 157.5205,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "deep",
+      "size" : 50000,
+      "slowestMilliseconds" : 168.519459,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.1295,
+      "note" : "10 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.166542,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.36775,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.41525,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.341916,
+      "note" : "10 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.637375,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.315167,
+      "note" : "110 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.362792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.3025,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.614208,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.428333,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.580208,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.737166,
+      "operation" : "select 4",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.911459,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 28,
+        "isPinned" : 132,
+        "validate" : 20
+      },
+      "medianMilliseconds" : 1.473541,
+      "note" : "10 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.6025,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 22,
+        "isPinned" : 99,
+        "validate" : 17
+      },
+      "medianMilliseconds" : 1.396166,
+      "note" : "10 positions",
+      "operation" : "drop hover, 4 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.867625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 1000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 7.988417,
+      "note" : "99 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 9.767833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 1000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 5.383125,
+      "note" : "99 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 6.66625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 1000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 2.02475,
+      "note" : "10 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.061042,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.94525,
+      "note" : "1000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 3.066666,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.325542,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.34475,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 6.729459,
+      "note" : "10 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 6.885209,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 3.5225,
+      "note" : "110 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 3.701125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 3.468625,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 3.574959,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.335125,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.350916,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 17.111833,
+      "operation" : "select 499",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 17.768541,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 547,
+        "validate" : 104
+      },
+      "medianMilliseconds" : 11.675958,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 11.807417,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 999,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 11.47375,
+      "note" : "100 positions",
+      "operation" : "drop hover, 499 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 1000,
+      "slowestMilliseconds" : 11.709583,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 9.531,
+      "note" : "10 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 9.676875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 13.043792,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 13.32675,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 9.828583,
+      "note" : "10 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 10.030916,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 9.705,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 9.820583,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 9.589916,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 9.650166,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 13.702042,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 13.813875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 12.761541,
+      "operation" : "select 4",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 13.109959,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 28,
+        "isPinned" : 132,
+        "validate" : 20
+      },
+      "medianMilliseconds" : 1.164708,
+      "note" : "10 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 1.198708,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 22,
+        "isPinned" : 99,
+        "validate" : 17
+      },
+      "medianMilliseconds" : 0.968833,
+      "note" : "10 positions",
+      "operation" : "drop hover, 4 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 0.992792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 10000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 90.701958,
+      "note" : "999 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 92.805291,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 10000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 38.476792,
+      "note" : "999 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 56.222625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 10000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 13.811583,
+      "note" : "10 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 20.816625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 72.724834,
+      "note" : "10000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 81.324833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 13.135916,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 13.230667,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 120.594709,
+      "note" : "10 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 139.346084,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 73.884125,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 103.728167,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 79.190459,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 89.86925,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 12.763958,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 13.029542,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 95.8095,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 111.273417,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 547,
+        "validate" : 104
+      },
+      "medianMilliseconds" : 150.512417,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 155.628583,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1500,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 123.577542,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 10000,
+      "slowestMilliseconds" : 130.901958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 56.793083,
+      "note" : "10 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 61.917125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 70.040625,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 79.608959,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 51.127583,
+      "note" : "10 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 54.249375,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 51.197042,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 55.782917,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 51.221333,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 65.158125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 69.709292,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 73.111541,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 69.647542,
+      "operation" : "select 4",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 70.438792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 28,
+        "isPinned" : 132,
+        "validate" : 20
+      },
+      "medianMilliseconds" : 1.16725,
+      "note" : "10 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 1.224292,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 22,
+        "isPinned" : 99,
+        "validate" : 17
+      },
+      "medianMilliseconds" : 0.972792,
+      "note" : "10 positions",
+      "operation" : "drop hover, 4 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 0.986375,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 1403.8967499999999,
+      "note" : "4999 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 1431.069625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 188.923792,
+      "note" : "4999 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 217.980084,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 70.913916,
+      "note" : "10 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 72.8145,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 1287.024042,
+      "note" : "50000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 1341.926541,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 71.81225,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 74.714833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 1772.817375,
+      "note" : "10 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 1865.263375,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 1317.771667,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 1373.2865,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 1297.297542,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 1359.568125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 69.874416,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 79.873333,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 209.604958,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 224.6735,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 525,
+        "validate" : 102
+      },
+      "medianMilliseconds" : 828.020541,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 886.076542,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1500,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 827.807959,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "balanced",
+      "size" : 50000,
+      "slowestMilliseconds" : 869.830042,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.241708,
+      "note" : "20 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.351541,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.48775,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.568,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.361542,
+      "note" : "30 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.451833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.345958,
+      "note" : "319 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.39325,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.691375,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.034875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.781791,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.184083,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.8195,
+      "operation" : "select 9",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.900625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 36,
+        "isPinned" : 233,
+        "validate" : 29
+      },
+      "medianMilliseconds" : 1.697875,
+      "note" : "20 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.041917,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 32,
+        "isPinned" : 164,
+        "validate" : 26
+      },
+      "medianMilliseconds" : 1.570292,
+      "note" : "20 positions",
+      "operation" : "drop hover, 9 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.640125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 1000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 5.377458,
+      "note" : "331 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 5.659875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 1000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 4.656584,
+      "note" : "331 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 4.876875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 1000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 2.285666,
+      "note" : "25 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.327958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 2.714792,
+      "note" : "1000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 2.809291,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.456292,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.563709,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 3.349542,
+      "note" : "30 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 3.408166,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 4.177542,
+      "note" : "319 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 4.208958,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 4.200959,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 4.367708,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 1.478667,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 1.520625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 1000
+      },
+      "medianMilliseconds" : 18.648166,
+      "operation" : "select 499",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 19.117291,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 948,
+        "validate" : 102
+      },
+      "medianMilliseconds" : 12.512542,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 15.04175,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1394,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 10.122167,
+      "note" : "100 positions",
+      "operation" : "drop hover, 499 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 1000,
+      "slowestMilliseconds" : 10.187583,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 10.752125,
+      "note" : "20 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 11.708875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 14.347,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 14.656417,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 11.154166,
+      "note" : "30 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 11.446208,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 10.966792,
+      "note" : "1068 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 11.0845,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 11.008459,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 11.202833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 14.32625,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 14.575667,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 14.179375,
+      "operation" : "select 9",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 14.466833,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 36,
+        "isPinned" : 233,
+        "validate" : 29
+      },
+      "medianMilliseconds" : 1.552708,
+      "note" : "20 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 1.649625,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 32,
+        "isPinned" : 164,
+        "validate" : 26
+      },
+      "medianMilliseconds" : 1.552959,
+      "note" : "20 positions",
+      "operation" : "drop hover, 9 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 1.61725,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 10000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 71.215167,
+      "note" : "2979 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 123.970083,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 10000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 38.211667,
+      "note" : "2979 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 51.335667,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 10000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 15.015708,
+      "note" : "25 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 15.191417,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 49.623459,
+      "note" : "10000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 52.488708,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 13.874667,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 14.960333,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 52.428834,
+      "note" : "30 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 54.458541,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 52.279459,
+      "note" : "1068 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 53.28825,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 62.161208,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 65.334417,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 14.224958,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 14.371792,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 10000
+      },
+      "medianMilliseconds" : 97.983875,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 104.677667,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1173,
+        "validate" : 102
+      },
+      "medianMilliseconds" : 153.926458,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 176.578083,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 2120,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 94.714666,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 10000,
+      "slowestMilliseconds" : 95.531458,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 47.700458,
+      "note" : "20 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 47.876875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 67.30425,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 71.640875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 62.257458,
+      "note" : "30 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 75.368875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 48.605834,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 50.014083,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 50.979292,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 52.687125,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 67.294042,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 69.778042,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 71.328291,
+      "operation" : "select 9",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 80.736042,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 36,
+        "isPinned" : 233,
+        "validate" : 29
+      },
+      "medianMilliseconds" : 1.54625,
+      "note" : "20 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 1.593667,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "canMoveHierarchy" : 32,
+        "isPinned" : 164,
+        "validate" : 26
+      },
+      "medianMilliseconds" : 1.551916,
+      "note" : "20 positions",
+      "operation" : "drop hover, 9 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 1.58875,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 739.312,
+      "note" : "2979 containers",
+      "operation" : "expand all",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 762.541709,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 182.781375,
+      "note" : "2979 containers",
+      "operation" : "collapse all",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 207.2065,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "collapsed",
+      "hostCalls" : {
+        "badge" : 2,
+        "canMoveHierarchy" : 4,
+        "children" : 50000,
+        "contentKey" : 2,
+        "isPinned" : 2,
+        "rowSizing" : 2
+      },
+      "medianMilliseconds" : 68.53175,
+      "note" : "25 children",
+      "operation" : "expand one",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 72.157791,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 652.969834,
+      "note" : "50000 rows",
+      "operation" : "mount",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 718.992583,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 70.765791,
+      "operation" : "update, same structure",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 72.761542,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 661.285,
+      "note" : "30 siblings reversed",
+      "operation" : "reverse siblings",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 703.518,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 662.222334,
+      "note" : "1000 descendants moved",
+      "operation" : "move subtree",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 689.267209,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 686.991458,
+      "note" : "100 inserted, 100 deleted",
+      "operation" : "insert and delete",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 876.140333,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 68.511584,
+      "operation" : "select 1",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 113.030333,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "children" : 50000
+      },
+      "medianMilliseconds" : 207.560708,
+      "operation" : "select 1000",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 241.967709,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 1154,
+        "validate" : 102
+      },
+      "medianMilliseconds" : 761.446,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 798.09325,
+      "timedOut" : false
+    },
+    {
+      "expansion" : "expanded",
+      "hostCalls" : {
+        "canMoveHierarchy" : 4,
+        "isPinned" : 2109,
+        "validate" : 100
+      },
+      "medianMilliseconds" : 785.24725,
+      "note" : "100 positions",
+      "operation" : "drop hover, 1000 dragged",
+      "runs" : 10,
+      "shape" : "folders",
+      "size" : 50000,
+      "slowestMilliseconds" : 965.863708,
+      "timedOut" : false
+    }
+  ],
+  "runs" : 10,
+  "version" : "0.9.0"
+}

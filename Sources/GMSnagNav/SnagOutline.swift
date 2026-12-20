@@ -140,10 +140,7 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
 
   /// The content and behavior of the view.
   public var body: some View {
-    let tree = OutlineTree(data, children: children)
-    let behavior = behavior.resolvingBadges(in: tree).resolvingPinnedRows(in: tree)
-      .resolvingRowSizingAndAccessories(in: tree)
-      .observingHierarchy(in: tree)
+    let (tree, behavior) = resolvedTreeAndBehavior()
     #if os(macOS)
       AppKitOutlineRenderer(
         tree: tree,
@@ -192,6 +189,20 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
         }
       }
     #endif
+  }
+}
+
+extension SnagOutline {
+  /// Indexes the host's tree and prepares the behavior's per-element values.
+  ///
+  /// The values are asked for when a row needs them, not here: each visible row reads its own
+  /// in its body, where SwiftUI tracks them; see `OutlineRowValuesReader`.
+  private func resolvedTreeAndBehavior() -> (OutlineTree<Element>, OutlineBehavior<Element>) {
+    let interval = outlineSignposter.beginInterval("Body", id: outlineSignposter.makeSignpostID())
+    let tree = OutlineTree(data, children: children)
+    let behavior = behavior.resolvingHostValues()
+    outlineSignposter.endInterval("Body", interval, "\(tree.count) elements")
+    return (tree, behavior)
   }
 }
 
@@ -262,6 +273,8 @@ extension SnagOutline {
 /// Optional behavior configured through `SnagOutline`'s modifiers.
 struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var badge: ((Element) -> OutlineBadge?)?
+  /// The host's own badge provider, once `badge` answers from `rowValues`.
+  var liveBadge: ((Element) -> OutlineBadge?)?
   var isSelectable: ((Element) -> Bool)?
   var primaryAction: ((Set<Element.ID>) -> Void)?
   var contextMenu: ((Set<Element.ID>) -> AnyView)?
@@ -271,6 +284,7 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var canDrag: ((Element) -> Bool)?
   var canReorder: ((Element) -> Bool)?
   var isPinned: ((Element) -> Bool)?
+  /// The host's own pin provider, once `isPinned` answers from `rowValues`.
   var liveIsPinned: ((Element) -> Bool)?
   var actionTree: (@MainActor () -> OutlineTree<Element>)?
   var canMoveHierarchy: ((Element) -> Bool)?
@@ -295,6 +309,13 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var rowContentKey: ((Element) -> AnyHashable?)?
   /// The accessory of an element's row; `nil` for rows without one.
   var rowAccessory: ((Element) -> AnyView?)?
+  /// The host's own providers, once `rowSizing`, `rowContentKey` and `rowAccessory` answer from
+  /// `rowValues`.
+  var liveRowSizing: ((Element) -> OutlineRowSizing)?
+  var liveRowContentKey: ((Element) -> AnyHashable?)?
+  var liveRowAccessory: ((Element) -> AnyView?)?
+  /// The values asked for since the last update; see `resolvingHostValues()`.
+  var rowValues: OutlineRowValues<Element.ID>?
   /// Levels in a compact width; see `outlineDrillDown(path:level:)`.
   var drillDown: OutlineDrillDownHandler<Element>?
   /// Selecting several rows for actions on iOS; see `outlineEditing(_:selection:canSelect:)`.

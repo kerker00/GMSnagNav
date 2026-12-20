@@ -123,6 +123,8 @@
     /// Set while the coordinator changes the outline itself, so AppKit's callbacks for those
     /// changes are not mistaken for user interaction and written back into the bindings.
     private var isApplyingUpdate = false
+    /// Set while `batchingExpansion(in:_:)` changes the expansion of many items.
+    private var isRestoringExpansion = false
     private let clickTarget = OutlineClickTarget()
     /// The delayed toggle of a clicked container and the focus return after renaming.
     private let deferred = OutlineDeferredEffects<OutlineDeferredEffect>()
@@ -177,11 +179,15 @@
     func update(
       with renderer: Renderer, locale: Locale = .current, layoutDirection: LayoutDirection? = nil
     ) {
+      let interval = outlineSignposter.beginInterval(
+        "Update", id: outlineSignposter.makeSignpostID(), "\(renderer.tree.count) elements")
+      defer { outlineSignposter.endInterval("Update", interval) }
       var renderer = renderer
       renderer.behavior.renaming?.ownership = renameOwnership
       renameOwnership.update(renderer.behavior.renaming?.renaming.wrappedValue)
       self.renderer = renderer
       self.locale = locale
+      self.layoutDirection = layoutDirection
       dragTracker.report = renderer.behavior.dragEvents
       let oldTree = tree
       renderer.behavior.reportDuplicateIDs(in: renderer.tree, previous: oldTree)
@@ -233,6 +239,32 @@
       if restoresKeyboardFocus, renderer.behavior.renaming?.renaming.wrappedValue == nil {
         outlineView.window?.makeFirstResponder(outlineView)
       }
+    }
+
+    /// A visible row read its values from the host. When they differ from the ones this update
+    /// used — the host changed its state without a new SwiftUI update of the outline — the
+    /// outline updates once more with values asked for again.
+    private func rowValuesChanged(_ state: OutlineRowState, of id: ID) {
+      guard let renderer, let element = tree.element(id),
+        renderer.behavior.resolvedRowState(of: element) != state, !hostValuesUpdateIsScheduled
+      else { return }
+      hostValuesUpdateIsScheduled = true
+      // On the next pass of the run loop, like SwiftUI's own updates, also while tracking a drag;
+      // not during this one, which may be SwiftUI's update.
+      RunLoop.main.perform(inModes: [.common]) { [weak self] in
+        MainActor.assumeIsolated { self?.updateHostValues() }
+      }
+    }
+
+    private var hostValuesUpdateIsScheduled = false
+    /// The layout direction of the last update, for updates the outline starts itself.
+    private var layoutDirection: LayoutDirection?
+
+    private func updateHostValues() {
+      hostValuesUpdateIsScheduled = false
+      guard var renderer, outlineView != nil else { return }
+      renderer.behavior = renderer.behavior.resolvingHostValues()
+      update(with: renderer, locale: locale, layoutDirection: layoutDirection)
     }
 
     /// Reveals elements the host selects; see `outlineRevealsSelection(_:)`.
@@ -320,18 +352,25 @@
     private func applyStructure(
       from oldTree: OutlineTree<Element>, to outlineView: NSOutlineView, reloading: Bool = false
     ) {
+      let interval = outlineSignposter.beginInterval(
+        "Structure", id: outlineSignposter.makeSignpostID())
+      defer { outlineSignposter.endInterval("Structure", interval) }
       guard hasLoaded, !reloading else {
         hasLoaded = true
         outlineView.reloadData()
         return
       }
       let loaded = Set(boxes.values.filter { outlineView.isItemExpanded($0) }.map(\.id))
-      let changes = tree.changes(from: oldTree, loaded: loaded)
-      guard !changes.isEmpty else { return }
-      guard changes.count <= Self.maximumAnimatedChanges else {
+      guard
+        let changes = tree.changes(
+          from: oldTree, loaded: loaded, limit: Self.maximumAnimatedChanges)
+      else {
+        outlineSignposter.emitEvent(
+          "Reload all rows", "more than \(Self.maximumAnimatedChanges) changes")
         outlineView.reloadData()
         return
       }
+      guard !changes.isEmpty else { return }
 
       // Starting the update can make AppKit load rows it has not cached yet — for example to ask
       // the delegate which rows are group rows — while its row counts still describe the old
@@ -342,14 +381,14 @@
       tree = newTree
       // From here on the data source answers with the new snapshot; every step keeps the outline
       // consistent with it for the rows it has touched so far.
-      for change in changes {
+      for change in Self.batched(changes) {
         switch change {
-        case .remove(let parent, let index):
+        case .remove(let parent, let indices):
           outlineView.removeItems(
-            at: [index], inParent: parent.map(box(for:)), withAnimation: .effectFade)
-        case .insert(_, let parent, let index):
+            at: indices, inParent: parent.map(box(for:)), withAnimation: .effectFade)
+        case .insert(let parent, let indices):
           outlineView.insertItems(
-            at: [index], inParent: parent.map(box(for:)), withAnimation: .effectFade)
+            at: indices, inParent: parent.map(box(for:)), withAnimation: .effectFade)
         case .move(_, let fromParent, let fromIndex, let toParent, let toIndex):
           outlineView.moveItem(
             at: fromIndex, inParent: fromParent.map(box(for:)),
@@ -361,10 +400,52 @@
       outlineView.endUpdates()
     }
 
+    /// A step for `NSOutlineView`: like ``OutlineChange``, with runs of removals or insertions
+    /// in one parent combined.
+    enum BatchedChange: Equatable {
+      case remove(parent: ID?, indices: IndexSet)
+      case insert(parent: ID?, indices: IndexSet)
+      case move(id: ID, fromParent: ID?, fromIndex: Int, toParent: ID?, toIndex: Int)
+      case reload(ID)
+    }
+
+    /// Combines consecutive removals, and consecutive insertions, in the same parent.
+    ///
+    /// The diff removes from the back of a level and inserts from the front, so each index of
+    /// such a run is still valid when the whole run is applied at once. One call per run instead
+    /// of one per row saves most of AppKit's bookkeeping for large changes.
+    static func batched(_ changes: [OutlineChange<ID>]) -> [BatchedChange] {
+      var result: [BatchedChange] = []
+      for change in changes {
+        switch (change, result.last) {
+        case (.remove(let parent, let index), .remove(let runParent, var indices))
+        where parent == runParent && indices.first.map({ index < $0 }) == true:
+          indices.insert(index)
+          result[result.count - 1] = .remove(parent: parent, indices: indices)
+        case (.insert(_, let parent, let index), .insert(let runParent, var indices))
+        where parent == runParent && indices.last.map({ index > $0 }) == true:
+          indices.insert(index)
+          result[result.count - 1] = .insert(parent: parent, indices: indices)
+        case (.remove(let parent, let index), _):
+          result.append(.remove(parent: parent, indices: [index]))
+        case (.insert(_, let parent, let index), _):
+          result.append(.insert(parent: parent, indices: [index]))
+        case (.move(let id, let fromParent, let fromIndex, let toParent, let toIndex), _):
+          result.append(
+            .move(
+              id: id, fromParent: fromParent, fromIndex: fromIndex, toParent: toParent,
+              toIndex: toIndex))
+        case (.reload(let id), _):
+          result.append(.reload(id))
+        }
+      }
+      return result
+    }
+
     /// Shows the current content in the visible rows, whose elements may have changed in place.
     private func refreshVisibleRows() {
       guard let outlineView else { return }
-      for row in 0..<outlineView.numberOfRows {
+      for row in loadedRows(of: outlineView) {
         guard
           let cell = outlineView.view(atColumn: 0, row: row, makeIfNecessary: false)
             as? HostingCellView,
@@ -375,6 +456,13 @@
       }
     }
 
+    /// The rows AppKit has views for: the visible ones and those it prepared around them.
+    private func loadedRows(of outlineView: NSOutlineView) -> IndexSet {
+      var rows = IndexSet()
+      outlineView.enumerateAvailableRowViews { _, row in rows.insert(row) }
+      return rows
+    }
+
     /// Shows an element's content in a cell, laid out for the outline's style.
     private func configure(_ cell: HostingCellView, for id: ID, content: AnyView) {
       cell.show(content, for: id)
@@ -383,7 +471,7 @@
         cell.onContentWidthChange = { [weak self] width in self?.contentWidthChanged(width, of: id)
         }
       }
-      cell.setAccessibilityCustomActions(reorderingActions(for: id))
+      cell.customActions = { [weak self] in self?.reorderingActions(for: id) ?? [] }
       let isSourceList = outlineView?.style == .sourceList
       // Plain rows reach the edge of the outline; keep accessories off it.
       cell.trailingInset = isSourceList ? 0 : 8
@@ -404,10 +492,20 @@
       let session = renderer.behavior.renameSession(for: id, in: tree) { [weak self] in
         self?.takeFocusBack()
       }
-      let badged = OutlineRowChrome(
-        badge: renderer.behavior.badge?(element),
-        accessory: sectionTitle == nil ? renderer.behavior.rowAccessory?(element) ?? nil : nil
-      ) { content }
+      let behavior = renderer.behavior
+      // Remember the values the row is shown with, to compare the row's own reading against.
+      _ = behavior.resolvedRowState(of: element)
+      let readValues = { behavior.liveRowValues(of: element) }
+      let valuesChanged: @MainActor (OutlineRowState) -> Void = { [weak self] state in
+        self?.rowValuesChanged(state, of: id)
+      }
+      let badged = OutlineRowValuesReader(
+        read: readValues, changed: valuesChanged
+      ) { values in
+        OutlineRowChrome(
+          badge: values.state.badge, accessory: sectionTitle == nil ? values.accessory : nil
+        ) { content }
+      }
       let row = AnyView(
         badged.environment(\.outlineRenameSession, session).environment(\.locale, locale))
       // Menu items show in the outline's native menu instead; see `applyContextMenu(to:)`.
@@ -490,14 +588,22 @@
       let current = Set(
         boxes.values.filter { outlineView.isItemExpanded($0) }.map(\.id))
       let changes = tree.expansionChanges(from: current, to: desired)
-      // Spring-loaded elements stay open until the drag ends, even though the binding lacks them.
-      for id in changes.collapse where !springLoaded.contains(id) {
-        outlineView.collapseItem(box(for: id))
-      }
-      // Items below a collapsed parent are not loaded and ignore `expandItem`; they are expanded
-      // when their parent opens, in `outlineViewItemDidExpand(_:)`.
-      for id in changes.expand {
-        outlineView.expandItem(box(for: id))
+      guard !changes.collapse.isEmpty || !changes.expand.isEmpty else { return }
+      batchingExpansion(in: outlineView) {
+        // Spring-loaded elements stay open until the drag ends, even though the binding lacks
+        // them.
+        for id in changes.collapse where !springLoaded.contains(id) {
+          outlineView.collapseItem(box(for: id))
+        }
+        // Items below a collapsed parent are not loaded and ignore `expandItem`; they are
+        // expanded with their parent, which comes first.
+        for id in changes.expand {
+          let item = box(for: id)
+          guard !outlineView.isItemExpanded(item) else { continue }
+          outlineView.expandItem(item)
+          guard outlineView.isItemExpanded(item) else { continue }
+          expandDescendants(of: id, in: desired, outlineView: outlineView)
+        }
       }
     }
 
@@ -726,6 +832,9 @@
     func validateDrop(
       of ids: [ID], onto item: Any?, childIndex index: Int, copying: Bool = false
     ) -> NSDragOperation {
+      let interval = outlineSignposter.beginInterval(
+        "Drop hover", id: outlineSignposter.makeSignpostID())
+      defer { outlineSignposter.endInterval("Drop hover", interval) }
       guard !ids.isEmpty, let outlineView else { return [] }
       updateSpringLoading(hovering: item, childIndex: index)
       let drop = resolveDrop(of: ids, onto: item, childIndex: index, copying: copying)
@@ -767,11 +876,29 @@
     ) -> (proposal: OutlineDropProposal<ID>, operation: OutlineDropOperation)? {
       guard let renderer, let drop = renderer.behavior.drop, !ids.isEmpty else { return nil }
       let target = target(item: item, childIndex: childIndex)
+      // The host's current pins, read once per drag: rows out of view do not track theirs.
+      let isPinned = renderer.behavior.liveIsPinned ?? renderer.behavior.isPinned
+      let sources = dropCache.sources(for: ids) {
+        drop.dragSources(ids, tree: tree, isPinned: isPinned)
+      }
+      let spans = dropCache.pinnedSpans
+      let tree = tree
       return dropCache.resolution(for: ids, target: target, isCopyRequested: copying) {
-        drop.resolve(
-          draggedIDs: ids, target: target, tree: tree,
-          expanded: renderer.expansion.union(springLoaded), isCopyRequested: copying,
-          isPinned: renderer.behavior.isPinned)
+        outlineSignposter.withIntervalSignpost(
+          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged"
+        ) {
+          drop.resolve(
+            sources: sources, target: target, tree: tree,
+            expanded: renderer.expansion.union(springLoaded), isCopyRequested: copying,
+            isPinned: isPinned,
+            lastPinnedIndex: isPinned.map { isPinned in
+              { parent in
+                spans.lastPinnedIndex(in: parent) {
+                  tree.lastPinnedIndex(in: parent, isPinned: isPinned)
+                }
+              }
+            })
+        }
       }
     }
 
@@ -888,19 +1015,29 @@
     private func contentHeight(of id: ID, minimum: CGFloat, in outlineView: NSOutlineView)
       -> CGFloat
     {
-      let width = contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView)
-      let style = outlineView.effectiveRowSizeStyle
-      let key = contentKey(of: id)
       let measured: CGFloat
-      if let cached = contentHeights[id], cached.width == width, cached.style == style,
-        cached.key == key
-      {
+      if let cached = contentHeights[id], isCurrent(cached, for: id, in: outlineView) {
         measured = cached.height
       } else {
+        let width = contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView)
+        let style = outlineView.effectiveRowSizeStyle
         measured = measure(id, width: width, style: style)
-        contentHeights[id] = (width, style, key, measured)
+        contentHeights[id] = (width, style, contentKey(of: id), measured)
       }
       return max(minimum - outlineView.intercellSpacing.height, measured, 1)
+    }
+
+    /// Whether a measured height still holds: measured for the row's current width, row size and
+    /// content key.
+    private func isCurrent(
+      _ measurement: (
+        width: CGFloat, style: NSTableView.RowSizeStyle, key: AnyHashable?, height: CGFloat
+      ),
+      for id: ID, in outlineView: NSOutlineView
+    ) -> Bool {
+      measurement.width == (contentWidths[id] ?? estimatedContentWidth(of: id, in: outlineView))
+        && measurement.style == outlineView.effectiveRowSizeStyle
+        && measurement.key == contentKey(of: id)
     }
 
     /// The width of a row's content before its cell has been laid out.
@@ -943,37 +1080,53 @@
       noteHeightChange(of: [id])
     }
 
-    /// Measures the loaded content-sized rows again after an update, whose content may have
+    /// Measures the content-sized rows with views again after an update, whose content may have
     /// changed, and lets AppKit lay out the ones whose height differs. Rows with a content key
     /// keep their height while the key, width and row size are unchanged.
+    ///
+    /// Rows without a view are not measured here: AppKit asks for a row's height only when it
+    /// needs it, so their stale heights are only noted, and `contentHeight(of:minimum:in:)`
+    /// measures them when AppKit asks. Measuring every row made an update of a long list take a
+    /// second.
     private func remeasureContentRows() {
       contentHeights = contentHeights.filter { tree.contains($0.key) }
       contentWidths = contentWidths.filter { tree.contains($0.key) }
       guard let outlineView, renderer?.behavior.rowSizing != nil else { return }
-      var changed: [ID] = []
+      let loaded = loadedRows(of: outlineView)
+      var changed = IndexSet()
       for row in 0..<outlineView.numberOfRows {
         guard let id = id(of: outlineView.item(atRow: row)),
           let minimum = contentMinimumHeight(of: id)
         else {
           continue
         }
-        let before = contentHeights[id]?.height
+        let cached = contentHeights[id]
         // Without a key, only measuring tells whether the content changed.
-        if contentHeights[id]?.key == nil { contentHeights[id] = nil }
-        _ = contentHeight(of: id, minimum: minimum, in: outlineView)
-        if contentHeights[id]?.height != before { changed.append(id) }
+        if cached?.key == nil { contentHeights[id] = nil }
+        if loaded.contains(row) {
+          _ = contentHeight(of: id, minimum: minimum, in: outlineView)
+          if contentHeights[id]?.height != cached?.height { changed.insert(row) }
+        } else if let cached, cached.key != nil, isCurrent(cached, for: id, in: outlineView) {
+          continue
+        } else {
+          changed.insert(row)
+        }
       }
-      noteHeightChange(of: changed)
+      noteHeightChange(ofRows: changed)
     }
 
     private func noteHeightChange(of ids: [ID]) {
-      guard let outlineView, !ids.isEmpty else { return }
+      guard let outlineView else { return }
       var rows = IndexSet()
       for id in ids {
         let row = outlineView.row(forItem: box(for: id))
         if row >= 0 { rows.insert(row) }
       }
-      guard !rows.isEmpty else { return }
+      noteHeightChange(ofRows: rows)
+    }
+
+    private func noteHeightChange(ofRows rows: IndexSet) {
+      guard let outlineView, !rows.isEmpty else { return }
       NSAnimationContext.runAnimationGroup { context in
         context.duration = 0
         outlineView.noteHeightOfRows(withIndexesChanged: rows)
@@ -1018,15 +1171,46 @@
       if !isApplyingUpdate, !isSpringLoading, !renderer.expansion.contains(id) {
         renderer.expansion.insert(id)
       }
-      // Restore the expansion of children that were expanded while this item was collapsed.
-      let wasApplying = isApplyingUpdate
-      isApplyingUpdate = true
-      defer { isApplyingUpdate = wasApplying }
-      for child in tree.children(of: id) where renderer.expansion.contains(child) {
-        outlineView.expandItem(box(for: child))
+      // Items expanded in a batch report here too; the batch covers their descendants and the
+      // selection.
+      guard !isRestoringExpansion else { return }
+      // Restore the expansion of descendants that were expanded while this item was collapsed.
+      let expanded = renderer.expansion
+      batchingExpansion(in: outlineView) {
+        expandDescendants(of: id, in: expanded, outlineView: outlineView)
       }
       // Rows of selected elements that were hidden while the item was collapsed.
       applySelection(selectedIDs(in: renderer.selection))
+    }
+
+    /// Changes the expansion of many items as one batch of row updates, which AppKit applies far
+    /// faster than separate changes. AppKit reports each change synchronously; while the batch
+    /// runs, those notifications neither write to the bindings nor restore descendants, which
+    /// `expandDescendants(of:in:outlineView:)` does in a loop.
+    private func batchingExpansion(in outlineView: NSOutlineView, _ body: () -> Void) {
+      let wasApplying = isApplyingUpdate
+      isApplyingUpdate = true
+      isRestoringExpansion = true
+      outlineView.beginUpdates()
+      defer {
+        outlineView.endUpdates()
+        isApplyingUpdate = wasApplying
+        isRestoringExpansion = false
+      }
+      body()
+    }
+
+    /// Expands the descendants of the expanded item `id` that `expanded` contains. One loop walks
+    /// the subtree: expanding each child from its parent's notification would nest one call per
+    /// level and overflow the stack on deep trees.
+    private func expandDescendants(
+      of id: ID, in expanded: Set<ID>, outlineView: NSOutlineView
+    ) {
+      var pending = tree.children(of: id).filter(expanded.contains).reversed() as [ID]
+      while let child = pending.popLast() {
+        outlineView.expandItem(box(for: child))
+        pending.append(contentsOf: tree.children(of: child).filter(expanded.contains).reversed())
+      }
     }
 
     func outlineViewItemDidCollapse(_ notification: Notification) {

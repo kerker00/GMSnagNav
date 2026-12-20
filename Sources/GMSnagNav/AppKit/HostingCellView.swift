@@ -61,6 +61,16 @@
     /// Called after layout with the width left for the content when it changed; content-sized
     /// rows are measured again for it.
     var onContentWidthChange: ((CGFloat) -> Void)?
+
+    /// Supplies the row's custom actions when assistive technology asks for them.
+    ///
+    /// Working them out validates moves against the host, which cost about a twentieth of the
+    /// time spent scrolling a large outline when every new row did it up front.
+    var customActions: (() -> [NSAccessibilityCustomAction])?
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+      customActions?() ?? super.accessibilityCustomActions()
+    }
     private var reportedContentWidth: CGFloat?
 
     override func layout() {

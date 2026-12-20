@@ -93,7 +93,7 @@ Add the package with Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.9.0")
+    .package(url: "https://github.com/kerker00/GMSnagNav.git", from: "0.10.0")
 ]
 ```
 
@@ -292,10 +292,11 @@ The host controls search filters and split-view visibility. See
 
 ## Roadmap
 
-The latest published release is [0.9.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.9.0).
-It reports when the user starts and stops dragging rows, with the outcome of each drag, and can
-show one summary image for a whole drag. The previous release, 0.8.0, added content keys for row
-heights on macOS. See the [changelog](CHANGELOG.md#090---2026-12-18).
+The latest published release is [0.10.0](https://github.com/kerker00/GMSnagNav/releases/tag/0.10.0).
+It measures trees of up to 50,000 elements and makes large outlines faster to update, select,
+scroll and drag; [Tested tree sizes](#tested-tree-sizes) lists the times. The previous release,
+0.9.0, reports when the user starts and stops dragging rows and can show one summary image for a
+whole drag. See the [changelog](CHANGELOG.md#0100---2026-12-20).
 
 Upcoming milestones are proposed scope, not release dates or guarantees. Features may move
 between milestones as integration and measurements reveal needs.
@@ -309,7 +310,8 @@ between milestones as integration and measurements reveal needs.
 | **0.7.0** | Released | iPhone navigation: one level at a time in a compact width, like the Files app, with a title and toolbar per level; an iOS editing mode that picks several rows for host actions such as Delete and Move, driven by the host's editing state; pull to refresh on iOS and iPadOS through SwiftUI's `refreshable` action, with the host performing the reload; and dragging rows into deeper levels. |
 | **0.8.0** | Released | Content keys for row heights: on macOS, content-sized rows are measured again only when what their content depends on changes, instead of on every update of the surrounding view. |
 | **0.9.0** | Released | Drag sessions and summary previews: `onOutlineDrag(_:)` reports the start and exactly one end of every drag with its outcome, and `outlineDragPreview(_:)` shows one image for a whole drag, with the platform's row images as fallback. |
-| **0.10.0** | Next planned | Proven host integration and measurements: two host apps move their outlines to the current release, with checks of rapid model changes, failed performers, undo and deleted selections in real use; benchmarks with 1,000, 10,000 and 50,000 elements, and optimizations only where they show a need; VoiceOver, large text and keyboard workflows verified on devices. |
+| **0.10.0** | Released | Large trees: benchmarks with 1,000, 10,000 and 50,000 elements in four shapes, optimizations where they showed a need, signposts for Instruments, and the tested sizes with their times. |
+| **0.10.x** | Next planned | Proven host integration: two host apps move their outlines to the current release, with checks of rapid model changes, failed performers, undo and deleted selections in real use; VoiceOver, large text and keyboard workflows verified on devices. Fixes they need ship as patch releases. |
 | **0.11.x** | Planned | API review for 1.0: documented callback isolation and reentrancy, caching and invalidation, failure results, tested size limits, host examples for atomic moves, undo and error reporting, a support matrix and migration guidance. |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
 | **After 1.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads, as an additive release. Host-owned asynchronous loading, if the benchmarks show a need. |
@@ -319,9 +321,25 @@ architecture, accessibility and integration work for these milestones. 1.0 rests
 from real apps and measurements rather than on more features, so transfers between views and
 apps (ARCH-004) follow after 1.0, as an addition that does not change the existing API.
 
-Before 1.0, measure trees with 1,000, 10,000 and 50,000 elements, both mostly collapsed and
-fully expanded. Publish the tested limits rather than promising a tree size without evidence.
-Loading, persistence, undo and domain-specific actions remain owned by the host app.
+### Tested tree sizes
+
+0.10 measures trees of 1,000, 10,000 and 50,000 elements, mostly collapsed and fully expanded,
+in four shapes; [the report](docs/benchmarks/0.10-baseline.md) has every number. Times on a
+MacBook Air (M2), release build, for one SwiftUI update of the outline:
+
+| Tree | 10,000 elements | 50,000 elements |
+|---|---:|---:|
+| Folders, mostly collapsed: update, select, insert | 7–22 ms | 53–62 ms |
+| Folders, fully expanded: update, select, insert | 80–103 ms | 0.42–0.45 s |
+| Expand all, collapse all | 53–87 ms | 0.2–0.48 s |
+| Flat list of siblings: update, select, insert, reverse | 58–77 ms | 0.33–0.45 s |
+| Hover during a drag of 1,000 elements | under 40 ms | under 55 ms |
+
+The 50,000 numbers were measured before the last optimizations of 0.10, which lowered the
+10,000 numbers by up to half. Chains of 10,000 nested levels work, but an update of a fully
+expanded chain takes 0.12–0.17 s and selecting 1,000 of its rows about 1.2 s. On iPad the outline
+was measured in the simulator only; checks on devices follow. Loading, persistence, undo and
+domain-specific actions remain owned by the host app.
 
 1.0 means committing to compatibility of the public API; it does not require every roadmap
 feature to ship. Deferred features can follow as additive releases. Any necessary incompatible

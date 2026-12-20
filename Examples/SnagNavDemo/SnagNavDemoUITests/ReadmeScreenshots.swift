@@ -21,11 +21,19 @@ final class ReadmeScreenshots: XCTestCase {
     takeScreenshot(appearance: "dark")
   }
 
+  /// Rows with a subtitle, for comparing how their icon lines up with the title; not shown in the
+  /// README.
+  func testDetailRows() {
+    takeScreenshot(appearance: "light", details: true)
+  }
+
   /// Shows the whole sample library with a nested document selected, and attaches a screenshot
-  /// named after the platform and appearance, such as `macos-light`.
-  private func takeScreenshot(appearance: String) {
+  /// named after the platform and appearance, such as `macos-light`, or `macos-details` for rows
+  /// with subtitles.
+  private func takeScreenshot(appearance: String, details: Bool = false) {
     let app = XCUIApplication()
     app.launchArguments = ["-ui-testing", "-DemoColorScheme", appearance]
+    if details { app.launchArguments.append("-show-details") }
     app.launch()
     #if os(macOS)
       if !app.windows.firstMatch.waitForExistence(timeout: 3) {
@@ -70,7 +78,7 @@ final class ReadmeScreenshots: XCTestCase {
       let platform = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
     #endif
     let attachment = XCTAttachment(screenshot: screenshot)
-    attachment.name = "\(platform)-\(appearance)"
+    attachment.name = "\(platform)-\(details ? "details" : appearance)"
     attachment.lifetime = .keepAlways
     add(attachment)
   }

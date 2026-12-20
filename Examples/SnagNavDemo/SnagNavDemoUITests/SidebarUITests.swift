@@ -844,6 +844,27 @@ final class SidebarUITests: XCTestCase {
       rename("Weekly Report", to: "Renamed Report")
     }
 
+    func testDeletingAPickedFolderOnALevelAsksFirst() throws {
+      guard UIDevice.current.userInterfaceIdiom == .phone else {
+        throw XCTSkip("Drill-down levels appear in a compact width.")
+      }
+      app.terminate()
+      app.launchArguments.append("-disable-animations")
+      launch()
+      select("Work")
+      let folder = row("Internal")
+      XCTAssertTrue(folder.waitForExistence(timeout: 5))
+      app.navigationBars.buttons["Select"].firstMatch.tap()
+      folder.tap()
+      app.toolbars.buttons["Delete"].firstMatch.tap()
+      // The folder holds two documents, so the app asks on the level's own screen.
+      let confirm = app.buttons["delete-confirmation"].firstMatch
+      XCTAssertTrue(confirm.waitForExistence(timeout: 5), "No confirmation appeared")
+      confirm.tap()
+      XCTAssertTrue(folder.waitForNonExistence(timeout: 5), "The folder was not deleted")
+      XCTAssertTrue(row("Weekly Report").exists)
+    }
+
     private func rename(_ name: String, to newName: String) {
       let row = row(name)
       XCTAssertTrue(row.waitForExistence(timeout: 5), "No row named \(name)")

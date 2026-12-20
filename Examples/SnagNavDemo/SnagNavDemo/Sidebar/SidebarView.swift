@@ -20,6 +20,8 @@ struct SidebarView: View {
   /// Whether the user can select several items, from the demo's settings; never on iPhone, where
   /// a tap opens the row.
   let allowsMultipleSelection: Bool
+  /// Whether the window is compact, so the outline shows one level at a time.
+  let isCompact: Bool
   @Binding var navigationRequest: OutlineNavigationRequest<LibraryItem.ID>?
   @State private var pendingNavigation: OutlineNavigationRequest<LibraryItem.ID>?
   @Binding var expansion: Set<LibraryItem.ID>
@@ -137,7 +139,11 @@ struct SidebarView: View {
       } message: {
         Text("A real app would open the document here.")
       }
-      .deleteConfirmation(pending: $pendingDeletion, delete: delete)
+      // A dialog of the root level doesn't show while a pushed level covers it: in a compact
+      // width, the level that shows the items asks.
+      .deleteConfirmation(
+        pending: $pendingDeletion, isShown: !isCompact || pendingLevel == nil, delete: delete
+      )
       // The end of a drag stays visible for a moment, then the bar shows the version again.
       .task(id: dragEvent) {
         guard case .ended = dragEvent, (try? await Task.sleep(for: .seconds(3))) != nil else {
@@ -404,6 +410,10 @@ struct SidebarView: View {
       .outlineDrillDown(path: $drillDownPath) { level in
         level
           .navigationTitle(level.element.name)
+          .deleteConfirmation(
+            pending: $pendingDeletion, isShown: isCompact && pendingLevel == level.element.id,
+            delete: delete
+          )
           .overlay {
             if level.isEmpty {
               ContentUnavailableView(
@@ -621,6 +631,11 @@ struct SidebarView: View {
 
   private func newDocument() {
     add(.document("New Document"), near: selection)
+  }
+
+  /// The folder whose level shows the items waiting for confirmation; `nil` for the root level.
+  private var pendingLevel: LibraryItem.ID? {
+    pendingDeletion.first.flatMap(library.parent(of:))
   }
 
   /// Deletes the items right away, or asks first if any of them contains other items.

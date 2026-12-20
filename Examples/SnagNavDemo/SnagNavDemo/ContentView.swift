@@ -68,10 +68,20 @@ struct ContentView: View {
     #endif
   }
 
+  /// Whether the window is compact, such as on iPhone.
+  private var isCompact: Bool {
+    #if os(iOS)
+      horizontalSizeClass == .compact
+    #else
+      false
+    #endif
+  }
+
   private var sidebar: some View {
     SidebarView(
       selection: $selection, selectedIDs: $selectedIDs,
-      allowsMultipleSelection: allowsMultipleSelection, navigationRequest: $navigationRequest,
+      allowsMultipleSelection: allowsMultipleSelection, isCompact: isCompact,
+      navigationRequest: $navigationRequest,
       expansion: $expansion,
       searchText: $searchText, isSearchShown: $isSearchShown, renamingID: $renamingID,
       outlineActions: outlineActions,

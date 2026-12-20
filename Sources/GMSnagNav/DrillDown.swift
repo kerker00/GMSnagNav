@@ -29,6 +29,9 @@ extension SnagOutline {
   /// The outline brings its own `NavigationStack`, placed inside the column of a
   /// `NavigationSplitView`: modifiers applied to the outline, such as its navigation title and
   /// toolbar, belong to the root level, and each pushed level gets its own from `level`.
+  /// The same goes for presentations: a dialog, alert or sheet attached to the outline doesn't
+  /// show while a pushed level covers the root level, so present one from the level that shows
+  /// the rows it is about.
   ///
   /// The path names the open containers, outermost first. Change it to open or close levels, for
   /// example to restore them. When your app selects an element, or asks to reveal one with

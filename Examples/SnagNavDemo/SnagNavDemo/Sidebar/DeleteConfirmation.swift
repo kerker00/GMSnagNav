@@ -9,19 +9,22 @@ struct DeleteConfirmation: ViewModifier {
   @Environment(Library.self) private var library
   /// The items waiting for confirmation; empty while no dialog is shown.
   @Binding var pending: [LibraryItem.ID]
+  /// Whether this view asks; see `SidebarView` for the levels of a compact width.
+  var isShown = true
   let delete: ([LibraryItem.ID]) -> Void
 
   func body(content: Content) -> some View {
     content.confirmationDialog(
       title,
       isPresented: Binding(
-        get: { !pending.isEmpty },
+        get: { isShown && !pending.isEmpty },
         set: { if !$0 { pending = [] } }),
       titleVisibility: .visible
     ) {
       Button("Delete", role: .destructive) { [pending] in
         delete(pending)
       }
+      .accessibilityIdentifier("delete-confirmation")
     } message: {
       Text(message)
     }
@@ -48,8 +51,9 @@ extension View {
   /// Deletes items right away through `delete`, or asks first when `pending` holds folders with
   /// content. Set `pending` with `Library.needsDeleteConfirmation(_:)`.
   func deleteConfirmation(
-    pending: Binding<[LibraryItem.ID]>, delete: @escaping ([LibraryItem.ID]) -> Void
+    pending: Binding<[LibraryItem.ID]>, isShown: Bool = true,
+    delete: @escaping ([LibraryItem.ID]) -> Void
   ) -> some View {
-    modifier(DeleteConfirmation(pending: pending, delete: delete))
+    modifier(DeleteConfirmation(pending: pending, isShown: isShown, delete: delete))
   }
 }

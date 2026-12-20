@@ -881,22 +881,9 @@
       let target = target(item: item, childIndex: childIndex)
       // The host's current pins, read once per drag: rows out of view do not track theirs.
       let isPinned = renderer.behavior.liveIsPinned ?? renderer.behavior.isPinned
-      let sources = dropCache.sources(for: ids) {
-        drop.dragSources(ids, tree: tree, isPinned: isPinned)
-      }
-      let lastPinnedIndex = dropCache.pinnedSpans.lastPinnedIndex(in: tree, isPinned: isPinned)
-      let expanded = renderer.expansion.union(springLoaded)
-      let tree = tree
-      // Plain values and no nested closures here: the Swift 6.2 compiler crashes in its
-      // sendability analysis on the nested form.
-      return dropCache.resolution(for: ids, target: target, isCopyRequested: copying) {
-        let signpost = outlineSignposter.beginInterval(
-          "Drop resolution", id: outlineSignposter.makeSignpostID(), "\(ids.count) dragged")
-        defer { outlineSignposter.endInterval("Drop resolution", signpost) }
-        return drop.resolve(
-          sources: sources, target: target, tree: tree, expanded: expanded,
-          isCopyRequested: copying, isPinned: isPinned, lastPinnedIndex: lastPinnedIndex)
-      }
+      return dropCache.resolve(
+        ids, target: target, isCopyRequested: copying, with: drop, tree: tree,
+        expanded: renderer.expansion.union(springLoaded), isPinned: isPinned)
     }
 
     /// Validates the drop once more and lets the host perform it.

@@ -35,6 +35,8 @@ take_screenshots() {
   jq -r '.[].attachments[] | "\(.exportedFileName)\t\(.suggestedHumanReadableName)"' \
     "$attachments/manifest.json" |
     while IFS=$'\t' read -r file name; do
+      # Rows with subtitles are taken for layout comparisons, not for the README.
+      [[ "$name" == *-details* ]] && continue
       cp "$attachments/$file" "$output/${name%%_*}-$screenshot_version.png"
     done
 }

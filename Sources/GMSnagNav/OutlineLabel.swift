@@ -54,6 +54,7 @@ public struct OutlineLabel: View {
   @Environment(\.outlineSearchOrigin) private var searchOrigin
   @ScaledMetric(relativeTo: .body) private var iconColumnWidth = Self.iconColumnWidth
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.backgroundProminence) private var backgroundProminence
   @Environment(\.outlineRowTextSize) private var rowTextSize
 
   /// The content of the label.
@@ -85,20 +86,81 @@ public struct OutlineLabel: View {
 
   private var wraps: Bool { allowsWrapping || dynamicTypeSize.isAccessibilitySize }
 
-  private var label: some View {
-    Label {
-      if let subtitle = shownSubtitle {
-        VStack(alignment: .leading, spacing: Self.subtitleSpacing) {
-          titleText
-          subtitleText(subtitle)
-        }
+  @ViewBuilder private var label: some View {
+    #if os(iOS)
+      if shownSubtitle != nil || wraps {
+        titleAlignedLabel
       } else {
-        titleText
+        plainLabel
       }
+    #else
+      plainLabel
+    #endif
+  }
+
+  private var plainLabel: some View {
+    Label {
+      text
     } icon: {
       OutlineLabelIcon(systemImage: systemImage, width: iconColumnWidth)
     }
   }
+
+  @ViewBuilder private var text: some View {
+    if let subtitle = shownSubtitle {
+      VStack(alignment: .leading, spacing: Self.subtitleSpacing) {
+        titleText
+          .anchorPreference(key: OutlineLabelAnchors.self, value: .bounds) {
+            OutlineLabelAnchors(title: $0)
+          }
+        subtitleText(subtitle)
+      }
+    } else {
+      titleText
+        .anchorPreference(key: OutlineLabelAnchors.self, value: .bounds) {
+          OutlineLabelAnchors(title: $0)
+        }
+    }
+  }
+
+  #if os(iOS)
+    /// A label whose icon lines up with the first line of the title rather than with the middle
+    /// of all its lines, as in native lists. The label keeps its native layout with a hidden
+    /// icon, so the text column stays where it is in other rows, and the visible icon is laid
+    /// over the hidden one, at the height of the title's first line. This also holds when a
+    /// host's label style adds lines below the title.
+    private var titleAlignedLabel: some View {
+      Label {
+        text
+      } icon: {
+        OutlineLabelIcon(systemImage: systemImage, width: iconColumnWidth)
+          .hidden()
+          .anchorPreference(key: OutlineLabelAnchors.self, value: .bounds) {
+            OutlineLabelAnchors(icon: $0)
+          }
+      }
+      .overlayPreferenceValue(OutlineLabelAnchors.self) { anchors in
+        GeometryReader { proxy in
+          if let icon = anchors.icon, let title = anchors.title {
+            let iconFrame = proxy[icon]
+            let titleFrame = proxy[title]
+            let lineHeight = Self.titleLineHeight(dynamicTypeSize)
+            OutlineLabelIcon(systemImage: systemImage, width: iconColumnWidth)
+              // List rows draw a label's icon one scale larger than plain text, in the accent
+              // color, and white on a selected row.
+              .imageScale(.large)
+              .foregroundStyle(
+                backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+              )
+              .frame(width: iconFrame.width)
+              .position(
+                x: iconFrame.midX,
+                y: titleFrame.minY + min(titleFrame.height, lineHeight) / 2)
+          }
+        }
+      }
+    }
+  #endif
 
   @ViewBuilder private var titleText: some View {
     if renameSession != nil {
@@ -164,6 +226,31 @@ extension OutlineLabel {
 
   /// The space between title and subtitle.
   static let subtitleSpacing: CGFloat = 2
+
+  #if os(iOS)
+    /// The height of one line of body text at `size`, the title's font in list rows.
+    static func titleLineHeight(_ size: DynamicTypeSize) -> CGFloat {
+      UIFont.preferredFont(
+        forTextStyle: .body,
+        compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+      ).lineHeight
+    }
+  #endif
+
+}
+
+/// Where an ``OutlineLabel`` puts its title and its icon, to line the icon up with the title.
+struct OutlineLabelAnchors: PreferenceKey {
+  var title: Anchor<CGRect>?
+  var icon: Anchor<CGRect>?
+
+  static let defaultValue = OutlineLabelAnchors()
+
+  static func reduce(value: inout OutlineLabelAnchors, nextValue: () -> OutlineLabelAnchors) {
+    let next = nextValue()
+    value.title = value.title ?? next.title
+    value.icon = value.icon ?? next.icon
+  }
 }
 
 /// The icon of an ``OutlineLabel``: the symbol centred in a column of at least `width`.

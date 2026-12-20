@@ -42,3 +42,6 @@
 
 /* Ends an outline's editing mode. */
 "Done" = "Fertig";
+
+/* The placeholder of an outline's search field. */
+"Search" = "Suchen";

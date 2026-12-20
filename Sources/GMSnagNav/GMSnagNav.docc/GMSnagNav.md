@@ -45,20 +45,28 @@ rows to their new place.
 ### Selection and actions
 
 - ``SnagOutline/outlineSelectable(_:)``
+- ``SnagOutline/outlineMultipleSelection(_:)``
 - ``SnagOutline/outlineRevealsSelection(_:)``
 - ``SnagOutline/outlineNavigation(_:onCompletion:)``
 - ``OutlineNavigationRequest``
 - ``OutlineNavigationResult``
 - <doc:OutlineNavigation>
 - ``SnagOutline/outlinePrimaryAction(_:)``
+- ``SnagOutline/outlineDeleteAction(_:)``
 - ``SnagOutline/outlineTypeSelect(_:)``
 - ``SnagOutline/outlineRenaming(_:canRename:onRename:)``
 - ``OutlineRenamableText``
 - ``SnagOutline/outlineSwipeActions(edge:allowsFullSwipe:_:)``
 - ``SnagOutline/outlineEditing(_:selection:canSelect:)``
+- ``OutlineEditingToolbar``
 - ``SwiftUICore/View/outlineCompactNavigation(selection:column:)``
 - ``SnagOutline/outlineDrillDown(path:level:)``
 - ``OutlineLevel``
+
+### Search
+
+- ``SnagOutline/outlineSearch(text:isPresented:prompt:matches:title:)``
+- ``SwiftUICore/EnvironmentValues/outlineSearchOrigin``
 
 ### Badges and status
 

@@ -11,6 +11,7 @@ import Testing
     ("de", "Expand", "Erweitern"), ("de", "Collapse", "Reduzieren"), ("de", "Name", "Name"),
     ("en", "Sidebar", "Sidebar"), ("de", "Sidebar", "Seitenleiste"),
     ("en", "Select", "Select"), ("de", "Select", "Auswählen"), ("de", "Done", "Fertig"),
+    ("de", "Search", "Suchen"),
   ])
   func translatesDisclosureTexts(language: String, key: String, expected: String) throws {
     let path = try #require(Bundle.module.path(forResource: language, ofType: "lproj"))

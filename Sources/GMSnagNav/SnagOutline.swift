@@ -54,7 +54,10 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
 
   @State private var internalExpansion: Set<ID> = []
   @State private var internalDrillDownPath: [ID] = []
+  /// Containers the user collapsed while searching in a tree; the search expands all others.
+  @State private var searchCollapsed: Set<ID> = []
   @Environment(\.springLoadingBehavior) private var springLoadingBehavior
+  @Environment(\.locale) private var locale
   #if os(iOS)
     /// Whether the window is compact, so a split view around the outline collapses; `nil` until
     /// the outline has a window.
@@ -140,30 +143,51 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
 
   /// The content and behavior of the view.
   public var body: some View {
-    let (tree, behavior) = resolvedTreeAndBehavior()
+    let (fullTree, behavior) = resolvedTreeAndBehavior()
     let selection = effectiveSelection
+    let search = behavior.search
+    let predicate = showsCompactDrillDown ? nil : search?.predicate
+    let narrowed = predicate.map {
+      OutlineSearchTree(data, children: children, full: fullTree, matching: $0)
+    }
+    let tree = narrowed?.tree ?? fullTree
+    let shownBehavior = narrowed == nil ? behavior : behavior.searching()
+    let shownExpansion = narrowed.map { searchExpansion($0) } ?? hostExpansion
     #if os(macOS)
       AppKitOutlineRenderer(
         tree: tree,
         selection: selection,
-        expansion: expansion ?? $internalExpansion,
-        behavior: behavior,
+        expansion: shownExpansion,
+        behavior: shownBehavior,
         appearance: appearance,
         springLoading: springLoadingBehavior,
         rowContent: rowContent
       )
-      .modifier(EmptySpaceContextMenu(selection: selection, behavior: behavior))
+      .modifier(EmptySpaceContextMenu(selection: selection, behavior: shownBehavior))
       .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+      .modifier(
+        OutlineSearchEmpty(query: search?.query, isEmpty: narrowed?.tree.roots.isEmpty ?? false)
+      )
+      .safeAreaInset(edge: .top, spacing: 0) {
+        if let search, search.isPresented.wrappedValue {
+          OutlineSearchField(
+            text: search.text, isPresented: search.isPresented,
+            prompt: search.prompt ?? outlineLocalized("Search", locale: locale),
+            submit: { selectFirstMatch(narrowed, behavior: behavior, tree: fullTree) }
+          )
+          .padding(.horizontal, 10)
+          .padding(.vertical, 6)
+        }
+      }
       .modifier(OutlineSelectedRowsSync(selection: self.selection, rows: behavior.selectedRows))
+      .modifier(searchLifecycle(search, fullTree: fullTree))
     #else
       Group {
-        if let drillDown = behavior.drillDown,
-          windowIsCompact ?? WindowSizeClassReader.initialGuess
-        {
+        if let drillDown = behavior.drillDown, showsCompactDrillDown {
           OutlineDrillDownStack(
-            tree: tree,
+            tree: fullTree,
             selection: selection,
-            expansion: expansion ?? $internalExpansion,
+            expansion: hostExpansion,
             behavior: behavior,
             appearance: appearance,
             springLoading: springLoadingBehavior,
@@ -176,13 +200,18 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
           UIKitOutlineRenderer(
             tree: tree,
             selection: selection,
-            expansion: expansion ?? $internalExpansion,
-            behavior: behavior,
+            expansion: shownExpansion,
+            behavior: shownBehavior,
             appearance: appearance,
             springLoading: springLoadingBehavior,
             rowContent: rowContent
           )
           .modifier(OutlineEmptyContent(isEmpty: data.isEmpty, content: behavior.emptyContent))
+          .modifier(
+            OutlineSearchEmpty(
+              query: search?.query, isEmpty: narrowed?.tree.roots.isEmpty ?? false)
+          )
+          .modifier(OutlineSearchable(search: search))
         }
       }
       .background {
@@ -191,7 +220,70 @@ where Data.Element: Identifiable, Data.Element.ID: Sendable {
         }
       }
       .modifier(OutlineSelectedRowsSync(selection: self.selection, rows: behavior.selectedRows))
+      .modifier(searchLifecycle(search, fullTree: fullTree))
     #endif
+  }
+
+  /// Whether the outline shows one level at a time.
+  private var showsCompactDrillDown: Bool {
+    #if os(iOS)
+      behavior.drillDown != nil && (windowIsCompact ?? WindowSizeClassReader.initialGuess)
+    #else
+      false
+    #endif
+  }
+
+  private var hostExpansion: Binding<Set<ID>> { expansion ?? $internalExpansion }
+
+  /// While searching in a tree: every container that leads to a match is expanded, except those
+  /// the user collapsed; the host's expansion stays untouched.
+  private func searchExpansion(_ narrowed: OutlineSearchTree<Element>) -> Binding<Set<ID>> {
+    let containers = narrowed.included.filter { narrowed.tree.isExpandable($0) }
+    return Binding(
+      get: { containers.subtracting(searchCollapsed) },
+      set: { searchCollapsed = containers.subtracting($0) })
+  }
+
+  private func searchLifecycle(_ search: OutlineSearch<Element>?, fullTree: OutlineTree<Element>)
+    -> OutlineSearchLifecycle
+  {
+    OutlineSearchLifecycle(
+      query: search?.query, isPresented: search?.isPresented, text: search?.text,
+      newQuery: { searchCollapsed = [] },
+      ended: {
+        guard !showsCompactDrillDown else { return }
+        // The selection made among the matches stays in view in the whole tree.
+        let current = OutlineTree(data, children: children)
+        var expanded = hostExpansion.wrappedValue
+        for id in selectedIDs where current.contains(id) {
+          expanded.formUnion(current.ancestors(of: id))
+        }
+        if expanded != hostExpansion.wrappedValue { hostExpansion.wrappedValue = expanded }
+      })
+  }
+
+  /// The host's selected identifiers.
+  private var selectedIDs: Set<ID> {
+    switch effectiveSelection {
+    case .none: []
+    case .single(let binding): binding.wrappedValue.map { [$0] } ?? []
+    case .multiple(let binding): binding.wrappedValue
+    }
+  }
+
+  /// Selects the first selectable match, for Return in the search field.
+  private func selectFirstMatch(
+    _ narrowed: OutlineSearchTree<Element>?, behavior: OutlineBehavior<Element>,
+    tree: OutlineTree<Element>
+  ) {
+    guard
+      let id = narrowed?.firstMatch(selectable: { behavior.canSelect($0, in: tree) })
+    else { return }
+    switch effectiveSelection {
+    case .none: break
+    case .single(let binding): binding.wrappedValue = id
+    case .multiple(let binding): binding.wrappedValue = [id]
+    }
   }
 }
 
@@ -327,6 +419,8 @@ struct OutlineBehavior<Element: Identifiable> where Element.ID: Sendable {
   var selectedRows: Binding<Set<Element.ID>>?
   /// Deletes the selected rows from the keyboard; see `outlineDeleteAction(_:)`.
   var deleteAction: ((Set<Element.ID>) -> Void)?
+  /// The search field and its matching; see `outlineSearch(text:isPresented:prompt:matches:title:)`.
+  var search: OutlineSearch<Element>?
 
   func canSelect(_ element: Element) -> Bool {
     isSelectable?(element) ?? true

@@ -24,7 +24,9 @@ import SwiftUI
 /// An optional subtitle, such as a location, sits below the title in the same text column, in a
 /// smaller secondary style. Title and subtitle form one accessibility element; the subtitle is
 /// part of the label, not a row of its own. Rows with a subtitle are taller than native rows:
-/// give them room with ``SnagOutline/outlineRowSizing(_:)``.
+/// give them room with ``SnagOutline/outlineRowSizing(_:)``. In the results of a compact search,
+/// a label without a subtitle shows the containers above the match instead; see
+/// ``SnagOutline/outlineSearch(text:isPresented:prompt:matches:title:)``.
 public struct OutlineLabel: View {
   private let title: String
   private let subtitle: String?
@@ -49,6 +51,7 @@ public struct OutlineLabel: View {
   }
 
   @Environment(\.outlineRenameSession) private var renameSession
+  @Environment(\.outlineSearchOrigin) private var searchOrigin
   @ScaledMetric(relativeTo: .body) private var iconColumnWidth = Self.iconColumnWidth
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.outlineRowTextSize) private var rowTextSize
@@ -74,14 +77,17 @@ public struct OutlineLabel: View {
 
   /// The title, followed by the subtitle when there is one.
   var accessibilityText: String {
-    subtitle.map { "\(title), \($0)" } ?? title
+    shownSubtitle.map { "\(title), \($0)" } ?? title
   }
+
+  /// The subtitle, or in a compact search's results the containers above the match.
+  private var shownSubtitle: String? { subtitle ?? searchOrigin }
 
   private var wraps: Bool { allowsWrapping || dynamicTypeSize.isAccessibilitySize }
 
   private var label: some View {
     Label {
-      if let subtitle {
+      if let subtitle = shownSubtitle {
         VStack(alignment: .leading, spacing: Self.subtitleSpacing) {
           titleText
           subtitleText(subtitle)

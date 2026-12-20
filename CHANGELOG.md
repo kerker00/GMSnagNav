@@ -20,6 +20,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `OutlineEditingToolbar`: "Select" and "Done" for the editing mode on iOS, and the actions for
   the picked rows as buttons and menus in the bottom bar, like the Files app. Choosing an action,
   also in a submenu such as a destination menu, ends editing.
+- `outlineSearch(text:isPresented:prompt:matches:title:)`: a search field whose matches the
+  outline shows itself. In a tree, the matches appear with the containers that lead to them,
+  expanded, without changing the host's expansion; when the search ends, the selection stays in
+  view. macOS shows the field above the outline (Escape closes it, Return selects the first
+  match), iOS in the navigation bar. In a compact width with drill-down, each level searches its
+  container and everything below it and lists the matches with their origin, which
+  `OutlineLabel` shows as its subtitle (`EnvironmentValues.outlineSearchOrigin`). Dragging is
+  off while searching. The host shows and hides the field, for example with Shift-Command-F.
 
 ## [0.10.0] - 2026-12-20
 

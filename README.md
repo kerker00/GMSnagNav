@@ -319,9 +319,25 @@ architecture, accessibility and integration work for these milestones. 1.0 rests
 from real apps and measurements rather than on more features, so transfers between views and
 apps (ARCH-004) follow after 1.0, as an addition that does not change the existing API.
 
-Before 1.0, measure trees with 1,000, 10,000 and 50,000 elements, both mostly collapsed and
-fully expanded. Publish the tested limits rather than promising a tree size without evidence.
-Loading, persistence, undo and domain-specific actions remain owned by the host app.
+### Tested tree sizes
+
+0.10 measures trees of 1,000, 10,000 and 50,000 elements, mostly collapsed and fully expanded,
+in four shapes; [the report](docs/benchmarks/0.10-baseline.md) has every number. Times on a
+MacBook Air (M2), release build, for one SwiftUI update of the outline:
+
+| Tree | 10,000 elements | 50,000 elements |
+|---|---:|---:|
+| Folders, mostly collapsed: update, select, insert | 7–22 ms | 53–62 ms |
+| Folders, fully expanded: update, select, insert | 80–103 ms | 0.42–0.45 s |
+| Expand all, collapse all | 53–87 ms | 0.2–0.48 s |
+| Flat list of siblings: update, select, insert, reverse | 58–77 ms | 0.33–0.45 s |
+| Hover during a drag of 1,000 elements | under 40 ms | under 55 ms |
+
+The 50,000 numbers were measured before the last optimizations of 0.10, which lowered the
+10,000 numbers by up to half. Chains of 10,000 nested levels work, but an update of a fully
+expanded chain takes 0.12–0.17 s and selecting 1,000 of its rows about 1.2 s. On iPad the outline
+was measured in the simulator only; checks on devices follow. Loading, persistence, undo and
+domain-specific actions remain owned by the host app.
 
 1.0 means committing to compatibility of the public API; it does not require every roadmap
 feature to ship. Deferred features can follow as additive releases. Any necessary incompatible

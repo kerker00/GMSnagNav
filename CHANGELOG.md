@@ -48,6 +48,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rows — instead of the whole tree with its collapsed descendants. A structural change of a
   mostly collapsed tree of 50,000 elements no longer builds and applies 50,000 items; expanding
   a row inserts its children.
+- Building the tree snapshot, which every update does, takes 40–55 % less time for 10,000
+  elements in flat and nested trees, about 20 % less on deep chains: the walk
+  updates each level in place and inserts each element with one dictionary access.
+- macOS: a structural change with more than 250 row changes stops diffing once it passes that
+  limit and reloads the rows, as before, without computing every move first. Reversing 10,000
+  siblings no longer searches the level for each of them. Consecutive insertions or removals in
+  one parent reach the outline view as one call.
+- macOS: a row's Move Up, Move Down and hierarchy actions for assistive technology are worked
+  out when they are asked for, instead of for every row that scrolls into view.
+
+### Documentation
+
+- Destination Menus asks for a fast validator: building the items calls it once per container,
+  and a view that builds them in its body does so on every update, such as a selection change.
+- The README lists the tested tree sizes with their times.
 
 ## [0.9.0] - 2026-12-18
 

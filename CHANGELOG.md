@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-20
+
+Large trees. GMSnagNav is now measured with trees of 1,000, 10,000 and 50,000 elements, flat,
+deeply nested and in between, and the work those measurements pointed to makes large outlines
+much faster to update, expand, select, scroll and drag on both platforms. The README lists the
+tested sizes with their times. The public API is unchanged.
+
 ### Added
 
 - Signposts for Instruments: GMSnagNav marks its body pass, renderer updates, row diffs and
@@ -452,7 +459,8 @@ It requires macOS 26 or iOS 26 and Swift 6.2.
 - English and German texts for what VoiceOver reads on iOS. They follow the host app's language.
 - `SnagNavDemo`, a multiplatform demo app in `Examples/`.
 
-[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...HEAD
+[Unreleased]: https://github.com/kerker00/GMSnagNav/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/kerker00/GMSnagNav/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/kerker00/GMSnagNav/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/kerker00/GMSnagNav/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/kerker00/GMSnagNav/compare/0.6.0...0.7.0

@@ -471,7 +471,7 @@
         cell.onContentWidthChange = { [weak self] width in self?.contentWidthChanged(width, of: id)
         }
       }
-      cell.setAccessibilityCustomActions(reorderingActions(for: id))
+      cell.customActions = { [weak self] in self?.reorderingActions(for: id) ?? [] }
       let isSourceList = outlineView?.style == .sourceList
       // Plain rows reach the edge of the outline; keep accessories off it.
       cell.trailingInset = isSourceList ? 0 : 8

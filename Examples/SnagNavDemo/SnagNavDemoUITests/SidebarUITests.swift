@@ -812,6 +812,50 @@ final class SidebarUITests: XCTestCase {
       assertDetailLocation("Inbox")
     }
 
+    /// Renaming on the levels of iPhone's drill-down: the field keeps the keyboard and the typed
+    /// name arrives, on the first level and on a pushed one.
+    func testRenamingOnDrillDownLevelsKeepsTheTypedName() throws {
+      guard UIDevice.current.userInterfaceIdiom == .phone else {
+        throw XCTSkip("Drill-down levels appear in a compact width.")
+      }
+      app.terminate()
+      app.launchArguments.append("-disable-animations")
+      launch()
+      rename("Ideas", to: "Renamed Ideas")
+      // A new section asks for its name right away.
+      row("Inbox").press(forDuration: 1.2)
+      app.buttons["New Section"].tap()
+      let field = app.textFields.matching(NSPredicate(format: "identifier != %@", "detail-name"))
+        .firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 5))
+      field.typeText("Fresh Section\n")
+      XCTAssertTrue(
+        row("Fresh Section").waitForExistence(timeout: 5), "The new section kept its name")
+      // The same from the navigation bar's Add menu.
+      app.navigationBars.buttons["Add"].firstMatch.tap()
+      app.buttons["New Section"].firstMatch.tap()
+      let barField = app.textFields.matching(NSPredicate(format: "identifier != %@", "detail-name"))
+        .firstMatch
+      XCTAssertTrue(barField.waitForExistence(timeout: 5))
+      barField.typeText("Bar Section\n")
+      XCTAssertTrue(
+        row("Bar Section").waitForExistence(timeout: 5), "The section from Add kept its name")
+      select("Work")
+      rename("Weekly Report", to: "Renamed Report")
+    }
+
+    private func rename(_ name: String, to newName: String) {
+      let row = row(name)
+      XCTAssertTrue(row.waitForExistence(timeout: 5), "No row named \(name)")
+      row.press(forDuration: 1.2)
+      app.buttons["Rename"].tap()
+      let field = app.textFields.matching(NSPredicate(format: "identifier != %@", "detail-name"))
+        .firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 5))
+      field.typeText("\(newName)\n")
+      XCTAssertTrue(self.row(newName).waitForExistence(timeout: 5), "\(name) kept its name")
+    }
+
     func testLongPressShowsTheContextMenu() {
       // Without animations, the app becomes idle while the menu is open.
       app.terminate()

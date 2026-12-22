@@ -317,6 +317,7 @@ between milestones as integration and measurements reveal needs.
 | **0.11.1** | Released | `OutlineLabel` icons line up with the title in multi-line rows on iOS; builds with Xcode 26.6 again. |
 | **0.11.x** | Next planned | Proven host integration: two host apps move their outlines to the current release, with checks of rapid model changes, failed performers, undo and deleted selections in real use; VoiceOver, large text and keyboard workflows verified on devices. Fixes they need ship as patch releases. |
 | **0.12.x** | Planned | API review for 1.0: documented callback isolation and reentrancy, caching and invalidation, failure results, tested size limits, host examples for atomic moves, undo and error reporting, a support matrix and migration guidance. |
+| **0.13.0** | Proposed | Host-defined outline colors: `outlineColors(_:)` with optional background, text, selection, accent and separator roles, so a host can extend its theme to the sidebar; without colors the platform look stays. Additive; see [the task](docs/tasks/outline-colors.md). |
 | **1.0.0** | Readiness goal | A stable public API, documented platform behavior and limits, verified accessibility and keyboard workflows, and a proven host integration. |
 | **After 1.0** | Planned | Transfers between views and apps, including incoming and outgoing host-defined payloads, as an additive release. Host-owned asynchronous loading, if the benchmarks show a need. |
 
